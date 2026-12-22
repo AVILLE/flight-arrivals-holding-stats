@@ -69,7 +69,7 @@ footer{color:var(--soft);font-size:13px;padding:30px 0 40px}footer p{max-width:8
 const EMBED=/*DONNEES*/null;
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const p2=n=>String(n).padStart(2,'0'),D=t=>new Date(t*1e3),iso=t=>D(t).toISOString().slice(0,10),hm=t=>p2(D(t).getUTCHours())+':'+p2(D(t).getUTCMinutes()),dm=t=>p2(D(t).getUTCDate())+'/'+p2(D(t).getUTCMonth()+1);
-const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:null},pl=(n,s,q=s+'s')=>n+' '+(n>1?q:s),fr=n=>String(n).replace('.',',');
+const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?+((a[n>>1]+a[(n-1)>>1])/2).toFixed(1):null},pl=(n,s,q=s+'s')=>n+' '+(n>1?q:s),fr=n=>String(n).replace('.',',');
 const sp=n=>Math.round(n).toString().replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},load=k=>{try{return localStorage.getItem('pv-'+k)}catch{return null}};
 const RISK=/\b(M?\d{3}V?\d*FT\S*|R\d\d[LCR]?\/\S+|[+-]?(?:VC)?(?:TS|FZ|SH|BL)(?:RA|SN|GR|GS|DZ|FG|PL)*|\+?-?(?:RA)?SN(?:RA)?|(?:BC|MI|PR)?FG|(?:BKN|OVC|VV)00\d(?:CB)?|\w*CB|(?:\d{3}|VRB)\d\d+G\d+(?:KT|MPS)|0\d00|WS\d*\S*)(?=\s|$)/g;
 const wxt=s=>esc(s.replace(/ (?=(?:BECMG|PROB\d\d|FM\d{6})\b|TEMPO )/g,(m,o,q)=>/PROB\d\d$/.test(q.slice(0,o))?' ':'\n')).replace(/(^|\s)(\S+)/g,(m,a,w)=>{RISK.lastIndex=0;const r=RISK.exec(w);return r&&r[0]===w?a+'<mark>'+w+'</mark>':m});
@@ -81,7 +81,7 @@ function pick(q){q=q.trim().toUpperCase();if(!q)return;const c=q.split(' ')[0],A
 function sel(){const n=+$('per').value,days=X.days.slice(-n),set=new Set(days),e=$('eta').value,m=e?+e.slice(0,2)*60+ +e.slice(3):null;
  const ok=f=>{if(!set.has(iso(f.t1)))return 0;if(m===null)return 1;const x=D(f.t1).getUTCHours()*60+D(f.t1).getUTCMinutes(),g=Math.abs(x-m);return Math.min(g,1440-g)<=120};
  return{days,F:X.dest.get(cur).filter(ok)}}
-function groups(ap,cnt){const G=[];for(const[id]of cnt){const h=ap.rw.find(r=>r[0]===id)?.[3]??0;const g=G.find(g=>Math.abs((g.h-h+540)%360-180)<40);g?g.ids.push(id):G.push({h,ids:[id]})}return G}
+function groups(ap,cnt){const G=[];for(const[id]of cnt){const h=ap.rw.find(r=>r[0]===id)?.[3]??0;const g=G.find(g=>Math.abs((g.h-h+540)%360-180)<30);g?g.ids.push(id):G.push({h,ids:[id]})}return G}
 function plan(ap,cnt,tot){const s=$('plan'),W=s.clientWidth,H=s.clientHeight;if(!ap.rw.length||!W){s.innerHTML='';return}
  const la=ap.rw.reduce((a,r)=>a+r[1],0)/ap.rw.length,lo=ap.rw.reduce((a,r)=>a+r[2],0)/ap.rw.length,k=Math.cos(la*Math.PI/180);
  const P=ap.rw.map(r=>[(r[2]-lo)*k*111e3,-(r[1]-la)*111e3]),xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
@@ -99,10 +99,10 @@ function sketch(ap,h){if(!h.path)return'';const k=Math.cos(ap.lat*Math.PI/180),q
  return`<svg viewBox="0 0 170 150" role="img" aria-label="Tracé de l'attente par rapport au terrain"><polyline points="${S.join(' ')}" fill="none" stroke="var(--hold)" stroke-width="2"/><circle cx="${a[0]}" cy="${a[1]}" r="4" fill="var(--ink)"/><text x="${Math.min(125,Math.max(18,a[0]))}" y="${a[1]-8}" font-size="13" text-anchor="middle" fill="var(--ink)">${esc(ap.iata||cur)}</text></svg>`}
 const wx=e=>`<dl class="wx">${[['METAR en vigueur',e.metar],e.taf_dep&&[`TAF disponible au départ, émis le ${dm(e.taf_dep.t)} à ${hm(e.taf_dep.t)} UTC`,e.taf_dep.raw],e.taf_arr&&[`TAF le plus récent à ce moment, émis à ${hm(e.taf_arr.t)} UTC`,e.taf_arr.raw]].filter(Boolean).map(([a,b])=>`<dt>${a}</dt><dd>${b?wxt(b):'Non disponible'}</dd>`).join('')}${e.taf_dep||e.taf_arr?'':'<dt>TAF</dt><dd>Non disponible</dd>'}</dl>`;
 const COL=i=>`var(--g${Math.min(i,3)})`;
-function draw(){if(!cur)return;const ap=X.airports[cur],{days,F}=sel(),A=F.filter(f=>f.arr),R=A.filter(f=>f.rwy),miss=F.length-A.length;
+function draw(){if(!cur)return;const ap=X.airports[cur],{days,F}=sel(),A=F.filter(f=>f.arr&&!f.inferred),R=A.filter(f=>f.rwy),miss=F.length-A.length;
  const cnt=new Map;R.forEach(f=>cnt.set(f.rwy,(cnt.get(f.rwy)||0)+1));const top=[...cnt].sort((a,b)=>b[1]-a[1]),C=new Map(top),G=groups(ap,top),gi=id=>G.findIndex(g=>g.ids.includes(id));
  const H=A.flatMap(f=>(f.holds||[]).map(h=>({f,h}))).sort((a,b)=>b.h.start-a.h.start),hf=new Set(H.map(x=>x.f)),GA=A.flatMap(f=>(f.ga||[]).map(g=>({f,g}))).sort((a,b)=>b.g.t-a.g.t);
- $('t').textContent=R.length?`${cur} ${name(cur)}\u00a0: piste ${top[0][0]} pour ${Math.round(100*top[0][1]/R.length)}\u00a0% des atterrissages`:`${cur} ${name(cur)} : aucun atterrissage capté`;
+ $('t').textContent=R.length?`${cur} ${name(cur)}\u00a0: piste ${top[0][0]} pour ${R.length<5?`${top[0][1]} atterrissage${top[0][1]>1?'s':''} sur ${R.length}`:`${Math.round(100*top[0][1]/R.length)}\u00a0% des atterrissages`}`:`${cur} ${name(cur)} : aucun atterrissage capté`;
  const tot=[...hf].map(f=>f.holds.reduce((a,h)=>a+h.min,0));
  $('s').innerHTML=A.length?`<p>${pl(A.length,'arrivée')} ${esc(X.company)} captée${A.length>1?'s':''} sur ${pl(days.length,'jour')}${R.length<A.length?`, dont ${R.length} avec piste identifiée`:''}.</p><p>${hf.size?`${pl(hf.size,'vol')} en attente (${Math.round(100*hf.size/A.length)} %), ${fr(med(tot))} min en médiane, ${fr(Math.max(...tot))} min au maximum.`:'Aucun circuit d\'attente détecté sur ces vols.'}</p><p>${GA.length?pl(GA.length,'remise')+' de gaz.':''}</p>`:'<p>Élargissez la période ou effacez l\'heure d\'arrivée.</p>';
  $('w').textContent=miss?`${pl(miss,'vol')} vers ${cur} ${miss>1?'ont':'a'} disparu des récepteurs avant l'arrivée : piste et attentes inconnues. ${A.length<miss?'La couverture ADS-B libre est insuffisante sur ce terrain, l\'absence d\'attente ci-dessous ne prouve rien.':'Les chiffres ci-dessous portent sur les seuls vols captés.'}`:'';
@@ -123,7 +123,7 @@ function start(x){X=x;X.dest=new Map;for(const f of X.flights){const i=f.arr||f.
  $('per').value=load('per')||'14';if(!$('per').value)$('per').value='14';
  const h=pick(location.hash.slice(1))||pick(load('ap')||'')||(by.find(([i])=>X.dest.get(i).some(f=>f.holds))||by[0])[0];go(h);
  $('ap').onfocus=()=>$('ap').select();
- $('ap').onchange=()=>{const i=pick($('ap').value);i?go(i,1):($('t').textContent=`Aucun vol vers « ${$('ap').value} » sur la période`)};
+ $('ap').onchange=()=>{const i=pick($('ap').value);i?go(i,1):($('s').textContent=`Essayez un code OACI, IATA ou une ville. La page montre toujours ${cur}.`,$('t').textContent=`Aucun vol vers « ${$('ap').value} » sur la période`)};
  $('per').onchange=()=>{save('per',$('per').value);draw()};$('eta').onchange=draw;$('f').onsubmit=e=>e.preventDefault();$('more').onclick=()=>{all=true;draw()};
  addEventListener('hashchange',()=>{const i=pick(location.hash.slice(1));i&&i!==cur&&go(i)});
  let W=0;new ResizeObserver(()=>{const w=$('plan').clientWidth;if(w!==W){W=w;draw()}}).observe($('plan'))}
