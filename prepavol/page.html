@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Prépa vol</title>
+<meta name="claude:search" content="Outil de préparation des vols : pour un terrain choisi, pistes utilisées à l'atterrissage par la compagnie sur 7 ou 14 jours, attentes en vol avec durée, remises de gaz, METAR et TAF du moment. Plan des pistes, frise par jour et heure UTC, liste des vols.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07131f);--ink:light-dark(#0a1c2b,#e6eef5);--soft:light-dark(#51636f,#9db0be);--line:light-dark(#d3dbe0,#24394a);
+--sky:light-dark(#0a5fa8,#0b3f6d);--g0:light-dark(#0a5fa8,#5db1f5);--g1:light-dark(#b26a00,#f0b14a);--g2:light-dark(#4b7a2b,#9fd077);--g3:light-dark(#6b6b6b,#b5b5b5);--hold:light-dark(#c4127f,#ff6fc0);--pale:light-dark(#fbe6f2,#33142a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 B612,Verdana,sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding:0 20px}
+header{background:var(--sky);color:#fff;padding:18px 0 26px}
+form{display:flex;flex-wrap:wrap;gap:12px;align-items:end}form label:first-child{flex:0 1 320px}
+label{font-size:14px;display:grid;gap:4px}
+input,select{font:16px B612,Verdana,sans-serif;min-height:44px;padding:0 12px;border:0;border-radius:4px;background:#fff;color:#0a1c2b;color-scheme:light}
+#ap{width:100%}#eta{width:130px}
+:focus-visible{outline:3px solid #ffd24a;outline-offset:2px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:28px;margin-top:26px;align-items:center}
+h1{font-size:clamp(28px,4.4vw,46px);line-height:1.08;margin:0 0 10px;text-wrap:balance}
+.hero p{margin:6px 0;max-width:46ch}
+#plan{width:100%;height:clamp(260px,38vw,420px);display:block}
+#plan text{font:700 15px B612,Verdana,sans-serif;fill:#fff}
+section{padding:30px 0 6px}h2{font-size:23px;line-height:1.2;margin:0 0 6px}
+.note{color:var(--soft);font-size:14px;margin:0 0 14px;max-width:75ch}
+.warn{background:var(--pale);padding:12px 16px;border-radius:4px;margin:20px 0 0}
+.warn:empty{display:none}
+.row{display:grid;grid-template-columns:74px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:26px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/25% 100%}
+.track i{position:absolute;top:5px;width:5px;height:15px;margin-left:-2px;background:var(--c)}
+.track i.h{top:0;height:25px;background:var(--hold);width:7px}
+.x i{width:2px;margin-left:-1px;opacity:.75}.x i.h{width:4px;opacity:1}
+.hours{display:flex;justify-content:space-between;color:var(--soft);font-size:13px}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin:0 0 12px}
+.key span::before{content:"";display:inline-block;width:6px;height:15px;background:var(--c);margin-right:8px;vertical-align:-2px}
+.ev{display:grid;grid-template-columns:170px minmax(0,1fr) 170px;gap:20px;border-top:2px solid var(--hold);padding:16px 0 20px}
+.ev.g{border-color:var(--ink)}
+.ev b.n{font-size:34px;line-height:1;display:block;color:var(--hold)}.ev.g b.n{color:var(--ink);font-size:23px}
+.ev p{margin:0 0 6px}.ev svg{width:100%;height:150px}
+.wx{font-size:15px;margin:10px 0 0}.wx dt{color:var(--soft);font-size:14px;margin-top:8px}.wx dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:var(--pale);color:inherit;font-weight:700;padding:0 2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400}
+td.m{white-space:normal;min-width:260px;font-size:13px}
+button{font:inherit;min-height:44px;padding:0 18px;border:1px solid var(--ink);background:none;color:inherit;border-radius:4px;margin:14px 0;cursor:pointer}
+footer{color:var(--soft);font-size:13px;padding:30px 0 40px}footer p{max-width:85ch}footer a{color:inherit}
+@media(max-width:760px){form label:first-child{flex:1 0 100%}.hero{grid-template-columns:minmax(0,1fr);gap:8px}.ev{grid-template-columns:minmax(0,1fr)}.ev svg{max-width:240px}}
+</style></head><body>
+<header><div class="in">
+<form id="f">
+<label>Terrain d'arrivée<input id="ap" list="aps" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="LHR, EGLL ou London"></label><datalist id="aps"></datalist>
+<label>Période<select id="per"><option value="7">7 derniers jours</option><option value="14" selected>14 derniers jours</option></select></label>
+<label>Heure d'arrivée UTC ± 2 h<input id="eta" type="time"></label>
+</form>
+<div class="hero"><div><h1 id="t">Chargement des vols</h1><div id="s"></div></div><svg id="plan" role="img" aria-label="Plan des pistes et part des atterrissages"></svg></div>
+</div></header>
+<main class="in">
+<p class="warn" id="w"></p>
+<section id="sf"><h2>Pistes en service, jour par jour</h2><p class="note">Chaque trait est un atterrissage, placé à son heure UTC. Le nombre à droite est le total du jour.</p><div class="key" id="k"></div><div id="d"></div></section>
+<section id="sh"><h2>Attentes en vol</h2><p class="note">Au moins un tour complet, dans les 250 NM du terrain. Durée mesurée sur la trajectoire, à une ou deux minutes près.</p><div id="h"></div></section>
+<section id="sg"><h2>Remises de gaz</h2><p class="note">Descente sous 1 500 ft en finale, puis remontée d'au moins 1 000 ft.</p><div id="g"></div></section>
+<section><h2>Tous les atterrissages</h2><p class="note">« 40 NM » : minutes entre l'entrée dans un rayon de 40 NM et l'atterrissage. Un écart à la médiane trahit un guidage radar rallongé, même sans circuit d'attente.</p><div class="scroll"><table><thead><tr><th>Date UTC</th><th>Vol</th><th>De</th><th>Type</th><th>Piste</th><th>40 NM</th><th>Attente</th><th>METAR à l'arrivée</th></tr></thead><tbody id="l"></tbody></table></div><button id="more" type="button">Afficher tout</button></section>
+<footer><p>Outil d'aide à la préparation, sans valeur réglementaire. Il ne remplace ni le dossier de vol, ni les NOTAM, ni l'ATIS. Un vol absent de cette page a pu échapper aux récepteurs.</p>
+<p>Trajectoires : <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Météo : <a href="https://aviationweather.gov">Aviation Weather Center</a> (NOAA). Pistes : <a href="https://ourairports.com">OurAirports</a>. Lignes habituelles : <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>.</p><p id="b"></p></footer>
+</main>
+<script>
+{
+const EMBED=/*DONNEES*/null;
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const p2=n=>String(n).padStart(2,'0'),D=t=>new Date(t*1e3),iso=t=>D(t).toISOString().slice(0,10),hm=t=>p2(D(t).getUTCHours())+':'+p2(D(t).getUTCMinutes()),dm=t=>p2(D(t).getUTCDate())+'/'+p2(D(t).getUTCMonth()+1);
+const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:null},pl=(n,s,q=s+'s')=>n+' '+(n>1?q:s),fr=n=>String(n).replace('.',',');
+const sp=n=>Math.round(n).toString().replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},load=k=>{try{return localStorage.getItem('pv-'+k)}catch{return null}};
+const RISK=/\b(M?\d{3}V?\d*FT\S*|R\d\d[LCR]?\/\S+|[+-]?(?:VC)?(?:TS|FZ|SH|BL)(?:RA|SN|GR|GS|DZ|FG|PL)*|\+?-?(?:RA)?SN(?:RA)?|(?:BC|MI|PR)?FG|(?:BKN|OVC|VV)00\d(?:CB)?|\w*CB|(?:\d{3}|VRB)\d\d+G\d+(?:KT|MPS)|0\d00|WS\d*\S*)(?=\s|$)/g;
+const wxt=s=>esc(s.replace(/ (?=(?:BECMG|PROB\d\d|FM\d{6})\b|TEMPO )/g,(m,o,q)=>/PROB\d\d$/.test(q.slice(0,o))?' ':'\n')).replace(/(^|\s)(\S+)/g,(m,a,w)=>{RISK.lastIndex=0;const r=RISK.exec(w);return r&&r[0]===w?a+'<mark>'+w+'</mark>':m});
+let X,cur,all=false;
+const name=i=>{const a=X.airports[i];return a?(a.city||a.name).replace(/ *\(.*/,''):i};
+function pick(q){q=q.trim().toUpperCase();if(!q)return;const c=q.split(' ')[0],A=X.airports;
+ if(X.dest.has(c))return c;const e=[...X.dest.keys()];
+ return e.find(i=>A[i].iata===c)||e.find(i=>(A[i].city+' '+A[i].name).toUpperCase().includes(q))}
+function sel(){const n=+$('per').value,days=X.days.slice(-n),set=new Set(days),e=$('eta').value,m=e?+e.slice(0,2)*60+ +e.slice(3):null;
+ const ok=f=>{if(!set.has(iso(f.t1)))return 0;if(m===null)return 1;const x=D(f.t1).getUTCHours()*60+D(f.t1).getUTCMinutes(),g=Math.abs(x-m);return Math.min(g,1440-g)<=120};
+ return{days,F:X.dest.get(cur).filter(ok)}}
+function groups(ap,cnt){const G=[];for(const[id]of cnt){const h=ap.rw.find(r=>r[0]===id)?.[3]??0;const g=G.find(g=>Math.abs((g.h-h+540)%360-180)<40);g?g.ids.push(id):G.push({h,ids:[id]})}return G}
+function plan(ap,cnt,tot){const s=$('plan'),W=s.clientWidth,H=s.clientHeight;if(!ap.rw.length||!W){s.innerHTML='';return}
+ const la=ap.rw.reduce((a,r)=>a+r[1],0)/ap.rw.length,lo=ap.rw.reduce((a,r)=>a+r[2],0)/ap.rw.length,k=Math.cos(la*Math.PI/180);
+ const P=ap.rw.map(r=>[(r[2]-lo)*k*111e3,-(r[1]-la)*111e3]),xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
+ const z=Math.min((W-2*Math.min(128,W*.31))/Math.max(1,Math.max(...xs)-Math.min(...xs)),(H-150)/Math.max(1,Math.max(...ys)-Math.min(...ys)));
+ const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2,Q=P.map(p=>[W/2+(p[0]-cx)*z,H/2+(p[1]-cy)*z]);
+ let o='';for(let i=0;i<Q.length;i+=2)o+=`<line x1="${Q[i][0]}" y1="${Q[i][1]}" x2="${Q[i+1][0]}" y2="${Q[i+1][1]}" stroke="#fff" stroke-width="5" opacity=".55"/>`;
+ const L=[];ap.rw.forEach((r,i)=>{const n=cnt.get(r[0]);if(!n)return;const h=r[3]*Math.PI/180,ux=-Math.sin(h),uy=Math.cos(h),w=5+15*n/tot;
+  const[x,y]=Q[i],len=34;o+=`<path d="M${x} ${y}l${ux*len-uy*w/2} ${uy*len+ux*w/2}l${uy*w} ${-ux*w}z" fill="#ffd24a"/>`;
+  L.push({x:x+ux*(len+46),y:y+uy*(len+16),t:r[0]+' '+(n/tot<.01?'<1':Math.round(100*n/tot))+'\u00a0%'})});
+ L.sort((a,b)=>a.y-b.y).forEach((l,i)=>{l.x=Math.max(42,Math.min(W-42,l.x));for(let j=0;j<i;j++)if(Math.abs(l.x-L[j].x)<78&&l.y-L[j].y<18)l.y=L[j].y+18;
+  l.y=Math.max(14,Math.min(H-6,l.y));o+=`<text x="${l.x}" y="${l.y+5}" text-anchor="middle">${esc(l.t)}</text>`});
+ o+=`<path d="M${W-18} 40V14m-5 7l5-7l5 7" stroke="#fff" fill="none" stroke-width="2"/><text x="${W-18}" y="56" text-anchor="middle">N</text>`;s.innerHTML=o}
+function sketch(ap,h){if(!h.path)return'';const k=Math.cos(ap.lat*Math.PI/180),q=[...h.path,[ap.lat,ap.lon]].map(p=>[(p[1]-ap.lon)*k,-(p[0]-ap.lat)]);
+ const x=q.map(p=>p[0]),y=q.map(p=>p[1]),x0=Math.min(...x),y0=Math.min(...y),z=Math.min(130/((Math.max(...x)-x0)||.01),112/((Math.max(...y)-y0)||.01)),S=q.map(p=>[(18+(p[0]-x0)*z).toFixed(1),(24+(p[1]-y0)*z).toFixed(1)]),a=S.pop();
+ return`<svg viewBox="0 0 170 150" role="img" aria-label="Tracé de l'attente par rapport au terrain"><polyline points="${S.join(' ')}" fill="none" stroke="var(--hold)" stroke-width="2"/><circle cx="${a[0]}" cy="${a[1]}" r="4" fill="var(--ink)"/><text x="${Math.min(125,Math.max(18,a[0]))}" y="${a[1]-8}" font-size="13" text-anchor="middle" fill="var(--ink)">${esc(ap.iata||cur)}</text></svg>`}
+const wx=e=>`<dl class="wx">${[['METAR en vigueur',e.metar],e.taf_dep&&[`TAF disponible au départ, émis le ${dm(e.taf_dep.t)} à ${hm(e.taf_dep.t)} UTC`,e.taf_dep.raw],e.taf_arr&&[`TAF le plus récent à ce moment, émis à ${hm(e.taf_arr.t)} UTC`,e.taf_arr.raw]].filter(Boolean).map(([a,b])=>`<dt>${a}</dt><dd>${b?wxt(b):'Non disponible'}</dd>`).join('')}${e.taf_dep||e.taf_arr?'':'<dt>TAF</dt><dd>Non disponible</dd>'}</dl>`;
+const COL=i=>`var(--g${Math.min(i,3)})`;
+function draw(){if(!cur)return;const ap=X.airports[cur],{days,F}=sel(),A=F.filter(f=>f.arr),R=A.filter(f=>f.rwy),miss=F.length-A.length;
+ const cnt=new Map;R.forEach(f=>cnt.set(f.rwy,(cnt.get(f.rwy)||0)+1));const top=[...cnt].sort((a,b)=>b[1]-a[1]),C=new Map(top),G=groups(ap,top),gi=id=>G.findIndex(g=>g.ids.includes(id));
+ const H=A.flatMap(f=>(f.holds||[]).map(h=>({f,h}))).sort((a,b)=>b.h.start-a.h.start),hf=new Set(H.map(x=>x.f)),GA=A.flatMap(f=>(f.ga||[]).map(g=>({f,g}))).sort((a,b)=>b.g.t-a.g.t);
+ $('t').textContent=R.length?`${cur} ${name(cur)}\u00a0: piste ${top[0][0]} pour ${Math.round(100*top[0][1]/R.length)}\u00a0% des atterrissages`:`${cur} ${name(cur)} : aucun atterrissage capté`;
+ const tot=[...hf].map(f=>f.holds.reduce((a,h)=>a+h.min,0));
+ $('s').innerHTML=A.length?`<p>${pl(A.length,'arrivée')} ${esc(X.company)} captée${A.length>1?'s':''} sur ${pl(days.length,'jour')}${R.length<A.length?`, dont ${R.length} avec piste identifiée`:''}.</p><p>${hf.size?`${pl(hf.size,'vol')} en attente (${Math.round(100*hf.size/A.length)} %), ${fr(med(tot))} min en médiane, ${fr(Math.max(...tot))} min au maximum.`:'Aucun circuit d\'attente détecté sur ces vols.'}</p><p>${GA.length?pl(GA.length,'remise')+' de gaz.':''}</p>`:'<p>Élargissez la période ou effacez l\'heure d\'arrivée.</p>';
+ $('w').textContent=miss?`${pl(miss,'vol')} vers ${cur} ${miss>1?'ont':'a'} disparu des récepteurs avant l'arrivée : piste et attentes inconnues. ${A.length<miss?'La couverture ADS-B libre est insuffisante sur ce terrain, l\'absence d\'attente ci-dessous ne prouve rien.':'Les chiffres ci-dessous portent sur les seuls vols captés.'}`:'';
+ plan(ap,C,R.length);
+ $('sf').hidden=!A.length;$('sh').hidden=!A.length;$('sg').hidden=!GA.length;
+ $('k').innerHTML=G.map((g,i)=>`<span style="--c:${COL(i)}">${g.ids.map(esc).join(', ')}</span>`).join('')+(hf.size?'<span style="--c:var(--hold)">Vol avec attente</span>':'');
+ $('d').innerHTML=[...days].reverse().map(d=>{const a=A.filter(f=>iso(f.t1)===d);return`<div class="row"><span>${d.slice(8)}/${d.slice(5,7)}</span><div class="track${a.length>60?' x':''}">${a.map(f=>`<i class="${hf.has(f)?'h':''}" style="left:${(f.t1%86400/864).toFixed(2)}%;--c:${f.rwy?COL(gi(f.rwy)):'var(--line)'}" title="${esc(f.cs)} ${hm(f.t1)} piste ${esc(f.rwy||'inconnue')}"></i>`).join('')}</div><span>${a.length}</span></div>`}).join('')+'<div class="row"><span></span><div class="hours"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div></div>';
+ $('h').innerHTML=H.map(({f,h})=>`<article class="ev"><div><b class="n">${fr(h.min)} min</b><p>${dm(h.start)}, ${hm(h.start)} à ${hm(h.end)} UTC</p></div><div><p><b>${esc(f.cs)}</b> ${esc(f.type)} de ${esc(f.dep?name(f.dep):'origine inconnue')}, piste ${esc(f.rwy||'inconnue')} à ${hm(f.t1)}</p><p>${pl(h.turns,'tour')} par la ${h.dir}, entre ${sp(h.alt[0])} et ${sp(h.alt[1])} ft, à ${h.nm} NM dans le ${p2(h.brg).padStart(3,'0')}° vrai du terrain.</p>${wx(h)}</div>${sketch(ap,h)}</article>`).join('')||'<p>Aucune attente détectée sur les vols captés.</p>';
+ $('g').innerHTML=GA.map(({f,g})=>`<article class="ev g"><div><b class="n">Piste ${esc(g.rwy)}</b><p>${dm(g.t)}, ${hm(g.t)} UTC</p></div><div><p><b>${esc(f.cs)}</b> ${esc(f.type)}, remontée depuis environ ${g.agl} ft, posé piste ${esc(f.rwy||'inconnue')} à ${hm(f.t1)}.</p>${wx(g)}</div></article>`).join('');
+ const M=med(A.map(f=>f.tma).filter(Boolean)),rows=[...A].reverse();
+ $('l').innerHTML=rows.slice(0,all?1e9:40).map(f=>`<tr><td>${dm(f.t1)} ${hm(f.t1)}</td><td>${esc(f.cs)}</td><td>${esc(f.dep||'?')}</td><td>${esc(f.type)}</td><td>${esc(f.rwy||'?')}${f.q==='probable'?' (probable)':''}</td><td>${f.tma?fr(f.tma)+(f.tma>M+4?` (+${Math.round(f.tma-M)})`:''):''}</td><td>${f.holds?fr(+f.holds.reduce((a,h)=>a+h.min,0).toFixed(1))+' min':''}</td><td class="m">${f.metar?wxt(f.metar):''}</td></tr>`).join('');
+ $('more').hidden=all||rows.length<=40}
+function go(i,push){if(!X.dest.has(i))return;cur=i;all=false;const a=X.airports[i];$('ap').value=`${i} ${a.iata||''} ${name(i)}`;save('ap',i);if(push)try{location.hash=i}catch{}draw()}
+function start(x){X=x;X.dest=new Map;for(const f of X.flights){const i=f.arr||f.exp;if(!X.airports[i])continue;X.dest.has(i)||X.dest.set(i,[]);X.dest.get(i).push(f)}
+ const by=[...X.dest].sort((a,b)=>b[1].length-a[1].length);
+ $('aps').innerHTML=by.map(([i,f])=>`<option value="${i} ${esc(X.airports[i].iata)} ${esc(name(i))}">${pl(f.length,'vol')}</option>`).join('');
+ $('b').textContent=`Données du ${X.days[0]} au ${X.days.at(-1)}, mises à jour le ${X.built.slice(0,16).replace('T',' à ')} UTC.`;
+ $('per').value=load('per')||'14';if(!$('per').value)$('per').value='14';
+ const h=pick(location.hash.slice(1))||pick(load('ap')||'')||(by.find(([i])=>X.dest.get(i).some(f=>f.holds))||by[0])[0];go(h);
+ $('ap').onfocus=()=>$('ap').select();
+ $('ap').onchange=()=>{const i=pick($('ap').value);i?go(i,1):($('t').textContent=`Aucun vol vers « ${$('ap').value} » sur la période`)};
+ $('per').onchange=()=>{save('per',$('per').value);draw()};$('eta').onchange=draw;$('f').onsubmit=e=>e.preventDefault();$('more').onclick=()=>{all=true;draw()};
+ addEventListener('hashchange',()=>{const i=pick(location.hash.slice(1));i&&i!==cur&&go(i)});
+ let W=0;new ResizeObserver(()=>{const w=$('plan').clientWidth;if(w!==W){W=w;draw()}}).observe($('plan'))}
+EMBED?start(EMBED):fetch('vols.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(start).catch(()=>{$('t').textContent='Données introuvables';$('s').textContent='Placez vols.json à côté de cette page, ou ouvrez prepa-vol.html.'});
+}
+</script></body></html>
