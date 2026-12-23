@@ -178,8 +178,10 @@ class Deroutements(unittest.TestCase):
     def test_deroutement(self):
         v = ["x", "AFR1", "DEP", "ALT", 5 * 86400, 5 * 86400 + 5000, None]
         hop = ["x", "AFR1", "ALT", "BUT", 5 * 86400 + 9000, 5 * 86400 + 12000, None]
-        got = find(self.vols(v), self.POS, {"BUT"})
-        self.assertEqual([(f[3], f[7]) for f in got["BUT"]], [("ALT", False)])
+        # Terrain tout proche et avion plus revu : trace peut-être perdue en approche, rien n'est affirmé.
+        self.assertEqual(dict(find(self.vols(v), self.POS, {"BUT"})), {})
+        back = ["x", "AFR1", "DEP", "DEP", 5 * 86400, 5 * 86400 + 5000, None]
+        self.assertEqual([(f[3], f[7]) for f in find(self.vols(back), self.POS, {"BUT"})["BUT"]], [("DEP", False)])
         self.assertEqual([(f[3], f[7]) for f in find(self.vols(v, hop), self.POS, {"BUT"})["BUT"]], [("ALT", True)])
 
     def test_prudence(self):

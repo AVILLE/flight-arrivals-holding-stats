@@ -37,11 +37,17 @@ def find(flights, positions, tracked, after=0):
         if not a or not b or (f[3] != f[2] and dist(*a, *b) > 1_500_000):
             continue
         later = next((g for g in by_hex[f[0]] if g[5] > f[5]), None)
+        # L'atterrissage doit être réel : 15 min de vol au moins, et l'avion repart bien de là, 40 min plus tard ou plus.
+        if f[5] - f[4] < 900 or later and (later[2] != f[3] or later[4] - f[5] < 2400):
+            continue
+        close = dist(*a, *b) < 60 * NM and f[3] != f[2]
+        if close and not later:
+            continue
         sure = bool(later and later[2] == f[3] and later[3] == goal and later[4] - f[5] < DAY / 2)
         # Sans confirmation, un numéro peut simplement desservir une autre ville ce jour-là : on exige
         # un retour au départ, un terrain voisin, ou un détour passé à moins de 150 NM du but.
         near = f[6] and any(dist(lat, lon, *b) < 150 * NM for _, lat, lon, _ in f[6][0])
-        if sure or near or f[3] == f[2] or dist(*a, *b) < 60 * NM:
+        if sure or near or f[3] == f[2] or close:
             out[goal].append([*f, sure])
     return out
 
