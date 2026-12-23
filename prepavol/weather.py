@@ -9,7 +9,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from bisect import bisect_right
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,7 +29,7 @@ def issued(taf):
 class Weather:
     def __init__(self, cache: Path, offline=False):
         self.cache, self.offline = cache, offline
-        self.metars, self.tafs, self.errors = {}, {}, 0
+        self.metars, self.series, self.errors = {}, {}, 0
         self.lock, self.next = threading.Lock(), 0.0
         cache.mkdir(parents=True, exist_ok=True)
 
@@ -96,31 +95,33 @@ class Weather:
                 merged.setdefault(i, {}).update(rows)
         self.metars = {i: sorted(v.items()) for i, v in merged.items()}
 
-    def metar(self, icao, t):
-        """Dernière observation avant t (moins de 2 h)."""
-        rows = self.metars.get(icao, [])
-        i = bisect_right([r[0] for r in rows], t) - 1
-        return rows[i][1] if i >= 0 and t - rows[i][0] <= 7200 else None
+    # --- TAF : relevé toutes les 2 h, tous terrains. Un amendement remplacé entre deux relevés échappe.
+    def prepare_series(self, icaos, days):
+        jobs, stores, ids = [], {}, sorted(icaos)
+        for d in days:
+            f = self.cache / f"taf-{d}.json"
+            old = json.loads(f.read_text()) if f.exists() else {"ids": [], "taf": {}}
+            stores[d] = old
+            todo = [i for i in ids if i not in old["ids"]]
+            jobs += [(d, h, todo[k:k + 40]) for h in range(0, 24, 2) for k in range(0, len(todo), 40)]
+        failed = set()
 
-    # --- TAF : à la demande, pour les seuls vols ayant attendu ou remis les gaz ---
-    def prepare_tafs(self, wanted):
-        f = self.cache / "taf.json"
-        self.tafs = json.loads(f.read_text()) if f.exists() else {}
-
-        def one(w):
-            icao, t = w
+        def one(job):
+            d, h, batch = job
             try:
-                rows = self._get("taf", ids=icao, date=f"{datetime.fromtimestamp(t, timezone.utc):%Y%m%d%H%M}")
+                rows = self._get("taf", ids=",".join(batch), date=f"{d:%Y%m%d}{h:02d}30")
             except Unavailable:
+                failed.update((d, i) for i in batch)
                 return
-            rows = [r for r in rows if issued(r) <= t]
-            best = max(rows, key=issued, default=None)
-            self.tafs[f"{icao}@{t}"] = best and {"t": issued(best), "raw": best["rawTAF"]}
+            for r in rows:
+                stores[d]["taf"].setdefault(r["icaoId"], {})[str(issued(r))] = r["rawTAF"]
 
         with ThreadPoolExecutor(6) as ex:
-            list(ex.map(one, sorted(w for w in set(wanted) if f"{w[0]}@{w[1]}" not in self.tafs)))
-        f.write_text(json.dumps(self.tafs))
-
-    def taf(self, icao, t):
-        """TAF en vigueur à l'instant t, donc émis avant."""
-        return self.tafs.get(f"{icao}@{t}")
+            list(ex.map(one, jobs))
+        merged = {}
+        for d, s in stores.items():
+            s["ids"] = sorted({*s["ids"], *(i for i in ids if (d, i) not in failed)})
+            (self.cache / f"taf-{d}.json").write_text(json.dumps(s))
+            for i, t in s["taf"].items():
+                merged.setdefault(i, {}).update({int(k): v for k, v in t.items()})
+        self.series = {i: sorted(v.items()) for i, v in merged.items()}

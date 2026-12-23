@@ -212,8 +212,9 @@ def analyze_aircraft(files, idx, prefixes):
     return analyze_docs(docs, idx, "^(?:" + "|".join(prefixes) + r")\d")
 
 
-def analyze_docs(docs, idx, callsign):
-    """Vols d'un avion (traces compactes d'un ou plusieurs jours) dont l'indicatif correspond."""
+def analyze_docs(docs, idx, callsign, wanted=None):
+    """Vols d'un avion (traces compactes d'un ou plusieurs jours) dont l'indicatif correspond.
+    `wanted` limite le calcul des attentes et remises de gaz à ces terrains."""
     pts, meta = [], {}
     for d in docs:
         meta = d
@@ -234,7 +235,7 @@ def analyze_docs(docs, idx, callsign):
              "t0": round(pts[i0][T]), "t1": round(pts[i1][T]),
              "rwy": rwy and rwy.ident, "q": quality,
              "last": [round(pts[i1][LAT], 2), round(pts[i1][LON], 2), height(pts[i1])]}
-        if arr:
+        if arr and (wanted is None or arr.icao in wanted):
             f["ga"] = find_go_arounds(pts, i0, i1, arr)
             enter = None
             for k in range(i1, i0 - 1, -1):
@@ -243,7 +244,13 @@ def analyze_docs(docs, idx, callsign):
                         enter = pts[k + 1][T]
                     break
             f["tma"] = round((pts[i1][T] - enter) / 60, 1) if enter else None
-        f["holds"] = find_holds(pts, i0, i1, arr)
+            # Inutile de chercher une attente à l'arrivée plus de 3 h avant l'atterrissage.
+            j0 = i1
+            while j0 > i0 and pts[i1][T] - pts[j0][T] < 10800:
+                j0 -= 1
+            f["holds"] = find_holds(pts, j0, i1, arr)
+        else:
+            f["holds"] = []
         flights.append(f)
     # Hors couverture au sol, un aéroport se déduit du vol voisin du même avion.
     for a, b in zip(flights, flights[1:]):

@@ -20,6 +20,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import tempfile
 import time
 import urllib.error
@@ -27,17 +28,21 @@ import urllib.request
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from math import cos, radians
 from pathlib import Path
 
 from . import airports
 from .airports import AirportIndex, angle, dist
-from .analyze import NM, analyze_docs, find_holds, ground, height
+from .analyze import NM, analyze_docs, find_holds
 from .basemap import basemap
+from .build import airport_card, dump
 from .ingest import compact
+from .tracks import AIRLINE, arrival_path, flight_row, row
 from .weather import Unavailable, Weather
 
 API = "https://api.adsb.lol"
-AIRLINE = "^[A-Z]{3}[0-9]"
+QUOTA = ("Quota adsb.lol atteint pour cette adresse. Réessayez plus tard ou fournissez une clé gratuite "
+         "dans ADSBLOL_KEY (https://www.adsb.lol/request).")
 INBOUND = 15  # avions en approche vérifiés, au plus
 RADIUS = 60   # NM autour du terrain
 
@@ -158,49 +163,24 @@ def arrivals(flights, ap, since, now):
                    and since <= f["t1"] <= now - 180), key=lambda f: -f["t1"])
 
 
-def replay_path(doc, ap, start, end, since):
-    """Points [t, lat, lon, ft] de l'arrivée : entrée dans le rayon, ou première attente, jusqu'à `end`."""
-    pts = [p for p in doc["trace"] if since <= p[0] <= end and height(p) is not None]
-    first = len(pts)
-    while first and (dist(pts[first - 1][1], pts[first - 1][2], ap.lat, ap.lon) < RADIUS * NM
-                     or (start and pts[first - 1][0] > start - 120)):
-        first -= 1
-    out = []
-    for p in pts[first:]:
-        if not out or p[0] - out[-1][0] >= 4 or p is pts[-1]:
-            out.append([round(p[0]), round(p[1], 4), round(ap.lon + angle(p[2], ap.lon), 4),
-                        0 if ground(p) else max(50, round(height(p) - ap.elev))])
-    return out
-
-
-def replay_data(ap, st, found, hours, now, wx, lines, ref):
-    """Données de la page animée."""
-    since, flights = now - hours * 3600, []
-
-    def add(cs, typ, dep, rwy, t1, holds, path):
-        if len(path) > 5:
-            flights.append({"cs": cs, "type": typ, "dep": dep, "rwy": rwy, "t1": t1, "p": path, "holds": [
-                {k: h[k] for k in ("start", "end", "min", "lat")} | {"lon": ap.lon + angle(h["lon"], ap.lon)}
-                for h in holds if h["end"] > since and h.get("nm", 0) < 150]})
-
+def direct_file(ap, st, found, hours, now, wx, lines):
+    """Relevé direct au même format qu'un historique de terrain."""
+    since, rows = now - hours * 3600, []
     for f in found:
-        holds = [h for h in f["holds"] if h["nm"] < 150]
-        add(f["cs"], f["type"], f["dep"], f["rwy"], f["t1"], f["holds"],
-            replay_path(st["docs"][f["hex"]], ap, holds and holds[0]["start"], f["t1"] + 40, max(since, f["t0"])))
+        rows.append(flight_row(f, st["docs"][f["hex"]]["trace"], ap, since, RADIUS))
     for a, d, rwy in st["tracks"].values():
         pts = [p for p in d["trace"] if now - p[0] < 5400]
-        holds = find_holds(pts, 0, len(pts) - 1, ap) if pts else []
-        path = replay_path(d, ap, holds and holds[0]["start"], now, since)
+        holds = [h for h in (find_holds(pts, 0, len(pts) - 1, ap) if pts else []) if h["nm"] < 150]
+        path = arrival_path(d["trace"], ap, holds and holds[0]["start"], now, since, RADIUS)
         # La trace de l'API a parfois quelques minutes de retard sur la position en direct.
         if path and 5 < now - path[-1][0] < 600:
             alt = a.get("alt_geom", a["alt_baro"])
-            path.append([round(now), round(a["lat"], 4), round(ap.lon + angle(a["lon"], ap.lon), 4),
-                         max(50, round(alt - ap.elev))])
-        add(a["cs"], a.get("t"), None, rwy, None, holds, path)
-    return {"ap": {"icao": ap.icao, "name": ap.name, "lat": ap.lat, "lon": ap.lon,
-                   "rw": [[a.ident, a.lat, a.lon, b.lat, b.lon] for a, b in zip(ap.runways[::2], ap.runways[1::2])]},
-            "t0": round(since), "t1": round(now), "flights": flights, "metar": wx["metar_t"], "taf": "\n".join(wx["taf"]),
-            "now": [re.sub(r"^- |\*\*", "", x) for x in lines], "map": basemap(ap, ref)}
+            path.append((now, angle(a["lon"], ap.lon) * cos(radians(ap.lat)) * 60, (a["lat"] - ap.lat) * 60,
+                         max(50, alt - ap.elev)))
+        rows.append(row(a["cs"], a.get("t"), None, rwy, True, None, 0, None, holds, [], path, now))
+    return {"ap": airport_card(ap), "t0": round(since), "t1": round(now), "f": sorted(rows, key=lambda x: x[0]),
+            "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [],
+            "now": [re.sub(r"^- |\*\*", "", x) for x in lines]}
 
 
 def taf_lines(t):
@@ -277,35 +257,67 @@ def current_weather(icao, hours):
         return out
 
 
+class Unknown(Exception):
+    pass
+
+
+def run(terrain, hours, limit, data: Path, site: Path, idx=None):
+    """Relève un terrain ; écrit site/d/<OACI>.json et le fond de carte. Renvoie (données, texte)."""
+    airports.fetch(data / "ref")
+    idx = idx or AirportIndex(data / "ref")
+    code = terrain.strip().upper()
+    ap = idx.by_icao.get(code) or next((x for x in idx.by_icao.values() if code and x.iata == code), None)
+    if not ap:
+        raise Unknown(code)
+    now = time.time()
+    st = survey(ap, idx, limit, now)
+    found = arrivals(st["flights"], ap, now - hours * 3600, now)
+    wx = current_weather(ap.icao, hours)
+    text = report(ap, st, found, hours, now, wx)
+    out = direct_file(ap, st, found, hours, now, wx, [x for x in text.split("###")[1].splitlines() if x.startswith("- ")])
+    dump(site / "d" / f"{ap.icao}.json", out)
+    fond = data / "fonds" / f"{ap.icao}.json"
+    if not fond.exists():
+        dump(fond, basemap(ap, data / "ref"))
+    (site / "m").mkdir(parents=True, exist_ok=True)
+    shutil.copy(fond, site / "m" / fond.name)
+    return out, text
+
+
+def refresh_list(site: Path, card):
+    """Ajoute le relevé à liste.json, créée au besoin."""
+    f = site / "liste.json"
+    d = json.loads(f.read_text()) if f.exists() else {"built": "", "days": [], "company": "", "airlines": {}, "airports": {}}
+    d["airports"].setdefault(card["icao"], [card["iata"], card["name"], card["city"], 0])
+    d["direct"] = sorted(x.stem for x in (site / "d").glob("*.json"))
+    dump(f, d)
+    return d
+
+
 def main():
     p = argparse.ArgumentParser(prog="prepavol.live")
     p.add_argument("terrain", help="code OACI ou IATA")
     p.add_argument("--heures", type=int, default=3, choices=range(1, 13), metavar="1-12")
     p.add_argument("--max", type=int, default=50, help="nombre maximal d'avions vérifiés, une requête chacun")
     p.add_argument("--data", type=Path, default=Path("data"))
-    p.add_argument("--page", type=Path, default=Path("site/direct.html"), help="page animée à écrire")
+    p.add_argument("--site", type=Path, default=Path("site"))
     a = p.parse_args()
-    code = a.terrain.strip().upper()
-    airports.fetch(a.data / "ref")
-    idx = AirportIndex(a.data / "ref")
-    ap = idx.by_icao.get(code) or next((x for x in idx.by_icao.values() if code and x.iata == code), None)
-    if not ap:
-        p.error(f"terrain inconnu : {code}")
-    now = time.time()
     try:
-        st = survey(ap, idx, a.max, now)
+        out, text = run(a.terrain, a.heures, a.max, a.data, a.site)
+    except Unknown as e:
+        p.error(f"terrain inconnu : {e}")
     except Quota:
-        raise SystemExit("Quota adsb.lol atteint pour cette adresse. Réessayez plus tard ou fournissez "
-                         "une clé gratuite dans ADSBLOL_KEY (https://www.adsb.lol/request).")
-    found = arrivals(st["flights"], ap, now - a.heures * 3600, now)
-    wx = current_weather(ap.icao, a.heures)
-    text = report(ap, st, found, a.heures, now, wx)
+        raise SystemExit(QUOTA)
     print(text)
-    data = replay_data(ap, st, found, a.heures, now, wx,
-                       [x for x in text.split("###")[1].splitlines() if x.startswith("- ")], a.data / "ref")
-    a.page.parent.mkdir(parents=True, exist_ok=True)
-    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    a.page.write_text((Path(__file__).parent / "direct.html").read_text().replace("/*DONNEES*/null", blob))
+    icao = out["ap"]["icao"]
+    liste = refresh_list(a.site, out["ap"])
+    page = (Path(__file__).parent / "page.html").read_text()
+    (a.site / "index.html").write_text(page)
+    # Carte autonome de ce relevé : un seul fichier, sans serveur ni réseau.
+    files = {"liste.json": {**liste, "airports": {icao: liste["airports"][icao][:3] + [0]}, "days": [], "direct": [icao]},
+             f"d/{icao}.json": out, f"m/{icao}.json": json.loads((a.site / "m" / f"{icao}.json").read_text())}
+    blob = json.dumps(files, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    (a.site / "direct.html").write_text(page.replace("/*FICHIERS*/null", blob))
 
 
 if __name__ == "__main__":

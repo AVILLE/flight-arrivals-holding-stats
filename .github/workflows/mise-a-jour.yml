@@ -1,5 +1,6 @@
-# Une fois par jour, car adsb.lol ne publie qu'une archive par jour (vers 03:30 UTC) : télécharge la veille, reconstruit la page et la dépose sur la branche « site ».
-# Premier passage : 15 archives à lire, compter 30 à 60 min. Ensuite quelques minutes par jour.
+# Une fois par jour, car adsb.lol ne publie qu'une archive par jour, vers 03:30 UTC : lit la veille,
+# reconstruit la page et la dépose sur la branche « site ».
+# Premier passage : 15 archives à lire, compter 1 h 30 à 3 h. Ensuite une dizaine de minutes par jour.
 name: Mise à jour
 on:
   schedule:
@@ -11,7 +12,7 @@ concurrency: mise-a-jour
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,20 +20,16 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache/restore@v4
         with:
-          path: |
-            data/raw
-            data/wx
-          key: donnees-${{ github.run_id }}
-          restore-keys: donnees-
+          path: data
+          key: donnees-v2-${{ github.run_id }}
+          restore-keys: donnees-v2-
       - run: python -m unittest discover tests
       - run: python -m prepavol --jours 14
       - uses: actions/cache/save@v4
         if: always()
         with:
-          path: |
-            data/raw
-            data/wx
-          key: donnees-${{ github.run_id }}
+          path: data
+          key: donnees-v2-${{ github.run_id }}
       - name: Déposer la page sur la branche site
         run: |
           cd site

@@ -5,6 +5,7 @@ Les tracés sont découpés et intégrés à la page : ni tuiles, ni clé, ni qu
 import json
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 from math import cos, radians
 from pathlib import Path
 
@@ -14,6 +15,7 @@ LINES = {"river": ("rivers_lake_centerlines", "rivers_europe"), "border": ("admi
 PLACES = "populated_places_simple"
 
 
+@lru_cache(maxsize=None)
 def _load(ref, name):
     f = ref / f"ne-{name}.json"
     if not f.exists():
@@ -59,7 +61,7 @@ def _round(pts):
     return out
 
 
-def basemap(ap, ref: Path, nm=150):
+def basemap(ap, ref: Path, nm=100):
     dy = nm / 60
     dx = dy / max(0.15, cos(radians(ap.lat)))
     box = (ap.lon - dx, ap.lat - dy, ap.lon + dx, ap.lat + dy)

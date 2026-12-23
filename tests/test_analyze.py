@@ -2,12 +2,14 @@
 import math
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
-from prepavol.live import current_holds, on_final, replay_path
+from prepavol.live import current_holds, on_final
+from prepavol.tracks import arrival_path, encode, simplify, thin
 from prepavol.weather import Weather
 
 
@@ -112,26 +114,59 @@ class Carte(unittest.TestCase):
 
     def test_trajectoire_rejouee(self):
         pts = fly([(1500, 0, 0)], lon=-1.4)
-        path = replay_path({"trace": pts}, airport(), None, 1500, 0)
-        self.assertLess(path[0][2], -0.9)   # commence à l'entrée dans les 60 NM
-        self.assertGreater(path[0][2], -1.05)
+        path = arrival_path(pts, airport(), None, 1500, 0, 60)
+        self.assertTrue(-60 < path[0][1] < -55)   # commence à l'entrée dans les 60 NM
         self.assertEqual(path[-1][0], 1500)
         # Une attente plus lointaine que 60 NM reste visible.
-        self.assertLess(replay_path({"trace": pts}, airport(), 150, 1500, 0)[0][2], -1.3)
+        self.assertLess(arrival_path(pts, airport(), 150, 1500, 0, 60)[0][1], -78)
+
+    def test_compression(self):
+        pts = fly([(120, 0, 0)] + LAP * 2 + [(300, 0, -10)])
+        path = arrival_path(pts, airport(), None, pts[-1][0], 0, 80)
+        short = simplify(path)
+        self.assertLess(len(short), len(path) / 2)
+        for t, x, y, h in path:  # position rejouée au même instant
+            i = max(k for k, p in enumerate(short) if p[0] <= t)
+            a, b = short[i], short[min(i + 1, len(short) - 1)]
+            k = (t - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0
+            self.assertLess(abs(a[1] + k * (b[1] - a[1]) - x) + abs(a[2] + k * (b[2] - a[2]) - y), 0.13)
+        self.assertEqual(decode(encode(short, 5000), 5000),
+                         [(round((p[0] - 5000) / 2) * 2 + 5000, round(p[1] * 50), round(p[2] * 50), round(p[3] / 50))
+                          for p in short])
+
+    def test_allegement_garde_l_attente(self):
+        pts = fly([(300, 0, 0)] + LAP * 3 + [(300, 0, 0)])
+        light = thin(pts)
+        self.assertLess(len(light), len(pts) * 0.7)
+        full, = find_holds(pts, 0, len(pts) - 1, airport())
+        h, = find_holds(light, 0, len(light) - 1, airport())
+        self.assertAlmostEqual(h["min"], full["min"], delta=1)
+
+
+def decode(s, base):
+    out, p, i = [], [0, 0, 0, 0], 0
+    while i < len(s):
+        for k in range(4):
+            r = b = 0
+            while True:
+                c = (92 if s[i] == " " else ord(s[i])) - 63
+                i += 1
+                r |= (c & 31) << b
+                b += 5
+                if c < 32:
+                    break
+            p[k] += ~(r >> 1) if r & 1 else r >> 1
+        out.append((base + p[0] * 2, *p[1:]))
+    return out
 
 
 class Meteo(unittest.TestCase):
-    def test_choix(self):
+    def test_serie_taf(self):
         with tempfile.TemporaryDirectory() as d:
             w = Weather(Path(d))
-            w.metars = {"TEST": [(1000, "A"), (2800, "B")]}
-            self.assertEqual([w.metar("TEST", t) for t in (999, 2799, 2800, 99999)], [None, "A", "B", None])
-            # Un TAF émis après l'instant demandé ne doit jamais être présenté comme disponible.
-            w._get = lambda *a, **k: [{"issueTime": "1970-01-01T00:10:00.000Z", "rawTAF": "TAF 1"},
-                                      {"issueTime": "1970-01-01T01:00:00.000Z", "rawTAF": "TAF 2"}]
-            w.prepare_tafs([("TEST", 1800), ("TEST", 60)])
-            self.assertEqual(w.taf("TEST", 1800)["raw"], "TAF 1")
-            self.assertIsNone(w.taf("TEST", 60))
+            w._get = lambda *a, **k: [{"icaoId": "TEST", "issueTime": "1970-01-01T00:10:00.000Z", "rawTAF": "TAF 1"}]
+            w.prepare_series(["TEST"], [date(1970, 1, 1)])
+            self.assertEqual(w.series["TEST"], [(600, "TAF 1")])
 
 
 if __name__ == "__main__":

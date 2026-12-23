@@ -1,9 +1,10 @@
 """Ingestion des archives quotidiennes adsb.lol (GitHub Releases, licence ODbL).
 
 L'archive d'un jour (~3,5 Go) est lue en flux, sans jamais être écrite sur
-disque : on ne conserve que les avions ayant utilisé un indicatif de la
-compagnie, dans un format compact (data/raw/AAAA-MM-JJ/<hex>.json.gz).
+disque. On conserve les traces compactes de la compagnie (data/raw) et, pour
+toutes les compagnies, les arrivées sur les terrains suivis (data/jours).
 """
+import calendar
 import gzip
 import io
 import json
@@ -19,8 +20,12 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from pathlib import Path
 
+from .airports import AirportIndex
+from .tracks import Extractor
+
 BASE = "https://github.com/adsblol/globe_history_{y}/releases/download/{tag}/{tag}.tar{ext}"
 UA = {"User-Agent": "prepa-vol/1.0"}
+ANY_AIRLINE = re.compile(rb'"flight":\s*"[A-Z]{3}[0-9]')
 TRANSIENT = (OSError, urllib.error.URLError)
 
 
@@ -126,38 +131,71 @@ def compact(raw: bytes, pattern: re.Pattern):
                       separators=(",", ":")).encode()
 
 
-def _work(batch, pat):
-    rx = re.compile(pat)
-    return [(n, c) for n, raw in batch if (c := compact(raw, rx))]
+_ex = None
 
 
-def ingest_day(day: date, prefixes, raw_dir: Path, workers=4) -> str:
-    """Renvoie 'cache', 'absent' (archive non publiée) ou un résumé."""
-    out = raw_dir / day.isoformat()
-    if out.is_dir():
+def _init(ref_dir, wanted):
+    global _ex
+    _ex = Extractor(AirportIndex(Path(ref_dir)), wanted)
+
+
+def _work(batch, company, start):
+    """Pour chaque avion : (hex, trace compacte si compagnie suivie, arrivées, tête, queue)."""
+    out = []
+    for name, raw in batch:
+        c = compact(raw, ANY_AIRLINE)
+        if not c:
+            continue
+        doc = json.loads(c)
+        mine = any(p[7] and p[7][:3] in company and p[7][3:4].isdigit() for p in doc["trace"])
+        got, head, tail = _ex.day(doc, start)
+        if mine or got or tail:
+            out.append((name, gzip.compress(c, 6) if mine else None, got, head, tail))
+    return out
+
+
+def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
+    """Lit l'archive d'un jour. Renvoie 'cache', 'absent' (non publiée) ou un résumé.
+
+    Écrit les traces de la compagnie (raw/) et les arrivées de toutes les
+    compagnies sur les terrains suivis (jours/).
+    """
+    out = data / "raw" / "-".join(prefixes) / day.isoformat()
+    all_out = data / "jours" / f"{day}.json.gz"
+    key = " ".join(sorted(wanted))
+    if out.is_dir() and all_out.exists() and read_day(all_out)["wanted"] == key:
         return "cache"
     parts = find_parts(day)
     if not parts:
         return "absent"
-    tmp = raw_dir / f"{day}.{os.getpid()}.tmp"
+    tmp = out.with_name(f"{day}.{os.getpid()}.tmp")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    pat = rb'"flight":\s*"(?:' + "|".join(prefixes).encode() + rb")[0-9]"
+    all_out.parent.mkdir(parents=True, exist_ok=True)
+    start = calendar.timegm(day.timetuple())
     seen = kept = 0
+    arrivals, heads, tails = [], {}, {}
     pending = deque()
 
     def drain(limit):
         nonlocal kept
         while len(pending) > limit:
-            for name, c in pending.popleft().result():
-                (tmp / f"{name}.json.gz").write_bytes(gzip.compress(c, 6))
-                kept += 1
+            for name, c, got, head, tail in pending.popleft().result():
+                if c:
+                    (tmp / f"{name}.json.gz").write_bytes(c)
+                    kept += 1
+                arrivals.extend([name, *g] for g in got)
+                if head:
+                    heads[name] = head
+                if tail:
+                    tails[name] = tail
 
     stream = io.BufferedReader(PartStream(parts), 1 << 20)
-    with ProcessPoolExecutor(workers) as ex, tarfile.open(fileobj=stream, mode="r|") as tar:
+    with ProcessPoolExecutor(workers, initializer=_init, initargs=(str(data / "ref"), sorted(wanted))) as ex, \
+            tarfile.open(fileobj=stream, mode="r|") as tar:
         batch, size = [], 0
         for m in tar:
-            hit = re.search(r"trace_full_(~?[0-9a-f]{6})\.json", m.name)
+            hit = re.search(r"trace_full_([0-9a-f]{6})\.json", m.name)
             if not hit or not m.isfile():
                 continue
             raw = tar.extractfile(m).read()
@@ -165,15 +203,23 @@ def ingest_day(day: date, prefixes, raw_dir: Path, workers=4) -> str:
             batch.append((hit[1], raw))
             size += len(raw)
             if size > 4_000_000:
-                pending.append(ex.submit(_work, batch, pat))
+                pending.append(ex.submit(_work, batch, set(prefixes), start))
                 batch, size = [], 0
                 drain(workers * 3)
-        pending.append(ex.submit(_work, batch, pat))
+        pending.append(ex.submit(_work, batch, set(prefixes), start))
         drain(0)
     if seen < 1000:
         raise RuntimeError(f"archive {day} anormalement petite ({seen} avions)")
-    if out.is_dir():  # un autre processus a terminé avant nous
+    blob = json.dumps({"wanted": key, "arrivals": arrivals, "heads": heads, "tails": tails}, separators=(",", ":"))
+    part = all_out.with_suffix(f".{os.getpid()}")
+    part.write_bytes(gzip.compress(blob.encode(), 5))
+    part.replace(all_out)
+    if out.is_dir():  # déjà là, d'une version sans les autres compagnies ou d'un autre processus
         shutil.rmtree(tmp)
     else:
         tmp.rename(out)
-    return f"{kept} avions retenus sur {seen}"
+    return f"{kept} avions de la compagnie, {len(arrivals)} arrivées toutes compagnies"
+
+
+def read_day(path: Path):
+    return json.loads(gzip.decompress(path.read_bytes()))
