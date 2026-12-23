@@ -176,7 +176,7 @@ function shot(R,k){const id=R.src+k+(C.p1||'');let o=sky.get(id);if(o)return o;c
 function drift(R,A,B){if(A.to===B)return A.v;A.to=B;A.v=[0,0];if(!A.any||!B.any)return A.v;const[w,h,,,,dy]=R.g,m=Math.min(12,Math.ceil(R.dt/3600*60/(dy*60))),st=Math.max(1,Math.round(w/70));
  const err=(u,v)=>{let e=0,n=0;for(let y=m;y<h-m;y+=st)for(let x=m;x<w-m;x+=st){const p=A.a[y*w+x],q=B.a[(y+v)*w+x+u];if(p||q){e+=(p-q)*(p-q);n++}}return n?e/n:0};
  const still=err(0,0);let best=still*.92;for(let v=-m;v<=m;v++)for(let u=-m;u<=m;u++){const e=err(u,v);if(e<best){best=e;A.v=[u,v]}}return A.v}
-function rainAt(R=X.rain){if(!R)return;const live=R.src==='rainviewer',sat=R.src==='imerg',T=t-(sat?900:0),k=Math.floor(T/R.dt)*R.dt,ko=x=>R.ko.includes(x)||(live&&(x<R.since||x>R.f.at(-1)?.[0]+0)),none=R.ko.includes(k)||(live&&t<R.since);
+function rainAt(R=X.rain){if(!R)return;const live=R.src==='rainviewer',sat=R.src==='imerg',end=R.until??R.f.at(-1)?.[0],T=live&&t<end+1500?Math.min(t,end):t-(sat?900:0),k=Math.floor(T/R.dt)*R.dt,ko=x=>R.ko.includes(x)||(live&&(x<R.since||x>end)),none=R.ko.includes(k)||(live&&t<R.since);
  const s={rainviewer:'Radar RainViewer',opera:'Radar OPERA',nexrad:'Radar NEXRAD'}[R.src]||'Pluie satellite',m=none?(live?'Radar : 2 dernières heures':sat?'Pluie non disponible':'Radar non disponible'):`${s}, 1 image / ${R.dt/60} min`;if($('rs').textContent!==m)$('rs').textContent=m;if(none&&R.alt)return rainAt(R.alt);
  if($('rc').dataset.s!==R.src){$('rc').dataset.s=R.src;$('rc').innerHTML=(sat?['0,5','2','5','10','20','40']:[18,28,34,39,44,49]).map((v,i)=>`<i style="--c:var(--p${i+1})">${v}</i>`).join('')+`<span>\u00a0${sat?'mm/h':'dBZ'}</span>`}
  if(none)return;const[w,h,x,y,dx,dy]=R.g,o=S(...NMx(y,x)),cw=60*Math.cos(X.ap.lat*Math.PI/180)*view.z*dx,ch=dy*60*view.z,A=shot(R,k),B=ko(k+R.dt)?null:shot(R,k+R.dt),q=B?(T-k)/R.dt:0,[u,v]=B?drift(R,A,B):[0,0];g.imageSmoothingEnabled=true;
@@ -214,7 +214,7 @@ const pct=p=>Math.min(50,Math.floor(p/5)*5)*.9;
 // --- Encart attente : cumul glissant de 30 min, en minutes d'attente tous avions confondus
 let cum=[],top=1;
 const sum30=v=>cum.length?cum[Math.max(0,Math.min(cum.length-1,Math.floor((v-T0)/60)))]:0,dur=m=>m<60?m+' min':Math.floor(m/60)+' h '+p2(m%60);
-function holdCard(HF){$('at').hidden=!F.length;const n=HF.length,none=!n;for(const i of['as','ae','ac'])$(i).hidden=none;$('an').innerHTML=none?'aucune détectée':`<b style="color:${heat(pct(100*n/F.length))}">${Math.round(100*n/F.length)||'&lt;1'}\u00a0%</b>${pl(n,'vol')}`;cum=[];if(none)return;
+function holdCard(HF){$('at').hidden=!F.length;const n=HF.length,none=!n;for(const i of['as','ae','ac'])$(i).hidden=none;$('an').innerHTML=none?'aucune détectée':mode==='d'?pl(n,'vol'):`<b style="color:${heat(pct(100*n/F.length))}">${Math.round(100*n/F.length)||'&lt;1'}\u00a0%</b>${pl(n,'vol')}`;cum=[];if(none)return;
  const m=HF.map(tot).sort((a,z)=>a-z),k=n>>1,V=[['Médiane',n%2?m[k]:(m[k]+m[k-1])/2],['Moyenne',m.reduce((a,x)=>a+x,0)/n],['Max',m[n-1]]];
  $('as').innerHTML=V.map(([l,v])=>{const c=heat(v);return`<span>${l}<b style="background:${c};color:${on(c)}">${v<10?fr(v):Math.round(v)}</b></span>`}).join('');
  // Minute par minute, avec 30 min de marge avant le début
@@ -231,7 +231,7 @@ const msg=s=>$('w').textContent=s;
 function show(keep){sky.clear();$('rb').hidden=!X.bolt;$('zp').hidden=!X.rain;const sat=X.rain?.src==='imerg';$('zp').textContent=sat?'Pluie':'Radar';$('rl').hidden=!X.rain||!wet;$('zp').setAttribute('aria-pressed',wet);const cnt={};land.forEach(f=>{if(f.rwy)cnt[f.rwy]=(cnt[f.rwy]||0)+1});F.forEach(f=>{if(!f.t1&&!f.div&&f.rwy)cnt[f.rwy]??=0});
  const rw=Object.keys(cnt).sort((a,z)=>cnt[z]-cnt[a]),hd=r=>+r.slice(0,2)*10,same=(a,z)=>Math.abs((hd(a)-hd(z)+540)%360-180)<40;G=r=>r&&rw[0]&&!same(r,rw[0])?1:0;
  const known=land.filter(f=>f.rwy).length,HF=F.filter(f=>f.holds.length),I=X.ap.icao;
- $('t').innerHTML=`${esc(I)} <span>${land.length?pl(land.length,'vol'):'aucun vol capté'}</span>`;
+ $('t').innerHTML=`${esc(I)} <span>${land.length?pl(land.length,'vol'):mode==='d'?'aucun posé relevé':'aucun vol capté'}</span>`;
  $('st').innerHTML=rw.filter(r=>cnt[r]).slice(0,4).map(r=>`<span><i style="--c:var(--g${G(r)})"></i>${esc(r)} ${cnt[r]/known<.01?'<1':Math.round(100*cnt[r]/known)}\u00a0%</span>`).join('');
  holdCard(HF);
  F.sort((a,z)=>a.q[0][0]-z.q[0][0]);span=0;F.forEach(f=>span=Math.max(span,life(f)-f.q[0][0]+1));ends=land.map(f=>f.t1).sort((a,z)=>a-z);
@@ -322,7 +322,7 @@ function select(note=''){nL=40;zone();panel();const c=co(),k={},w=note?[note]:[]
   if(miss.length)w.push(`Archive de vols non publiée pour le ${miss.map(d=>dm(d-off)).join(', ')}.`);
   const low=(X.low||[]).filter(x=>x[0]<T1&&x[0]+86400>T0);if(low.length&&!c)w.push(low.slice(0,3).map(x=>`Le ${dm(x[0]-off)} : ${sp(x[1])} arrivées captées contre ${sp(x[2])} d'habitude`).join('. ')+(low.length>3?`, et ${low.length-3} autres jours`:'')+'. Réception incomplète ou trafic réduit.')}
  else{T1=X.t1;T0=Math.max(X.t0,T1-P0.live*3600);F=X.f.filter(mine).map(r=>flight(r,X.t1)).filter(f=>!f.t1||f.t1>=T0);const age=Math.round((Date.now()/1e3-T1)/60);
-  if(age>10)w.push(`Relevé enregistré le ${dm(T1)} à ${hm(T1)} ${Z}, pas en temps réel.`);if(P0.live*3600>X.t1-X.t0+60)w.push(`Il ne couvre que ${Math.round((X.t1-X.t0)/3600)} h.`)}
+  if(age>10)w.push(`Relevé enregistré le ${dm(T1)} à ${hm(T1)} ${Z}, pas en temps réel.`);if(X.missed)w.push(`${pl(X.missed,'avion')} au sol ou au départ non vérifié${X.missed>1?'s':''} (limite ou quota adsb.lol) : il manque des atterrissages.`);if(P0.live*3600>X.t1-X.t0+60)w.push(`Il ne couvre que ${Math.round((X.t1-X.t0)/3600)} h.`)}
  if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(f.q.length<2)f.nop=1,f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);panel();show()}
 const chg=()=>{const i=find($('ap').value)||(mode==='d'&&server&&/^[a-z]{3,4}$/i.test($('ap').value.trim())?$('ap').value.trim().toUpperCase():'');if(!i){msg(`Terrain « ${$('ap').value} » absent de la liste. Essayez un code OACI, IATA ou une ville.`);return}cur=i;open(1)};
 const home=()=>L.airports.EGLL?.[3]?'EGLL':Object.keys(L.airports).sort((a,z)=>L.airports[z][3]-L.airports[a][3])[0];

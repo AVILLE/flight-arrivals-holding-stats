@@ -177,7 +177,7 @@ def direct_file(ap, st, found, hours, now, wx, lines):
                          max(50, alt - ap.elev)))
         rows.append(row(a["cs"], a.get("t"), None, rwy, True, None, 0, None, holds, [], path, now))
     return {"ap": airport_card(ap), "t0": round(since), "t1": round(now), "f": sorted(rows, key=lambda x: x[0]),
-            "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [],
+            "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [], "missed": st["missed"],
             "now": [re.sub(r"^- |\*\*", "", x) for x in lines]}
 
 

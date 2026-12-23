@@ -320,7 +320,7 @@ def live(ap, zoom=7):
             level[np.ix_(rows, cols)] = blue_levels(img[np.ix_(py[rows] % 256, px[cols] % 256)])
         if level.any():
             out["f"].append([f["time"], rle(level)])
-    out["since"] = frames[0]["time"] if frames else 0
+    out["since"], out["until"] = (frames[0]["time"], frames[-1]["time"]) if frames else (0, 0)
     return out
 
 
