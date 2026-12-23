@@ -112,11 +112,25 @@ class Direct(unittest.TestCase):
 
     def test_debit(self):
         live.quota.clear()
-        self.assertAlmostEqual(live.pause({"Retry-After": "12"}), 12.5, delta=0.6)
-        for h in ({"Retry-After": "3600"}, {}, {"Retry-After": "demain"}):  # quota du jour, ou réponse floue
-            self.assertIsNone(live.pause(h))
-        live.quota["fin"] = 0  # temps d'attente épuisé
-        self.assertIsNone(live.pause({"Retry-After": "12"}))
+        live.sent.clear()
+        try:
+            clock = 0.0
+            for _ in range(280):  # horloge simulée : aucune fenêtre ne doit dépasser la limite de l'API
+                clock += live.delay(clock) + 0.01
+                live.sent.append(clock)
+            for span, most in ((30, 20), (60, 120), (3600, 300)):
+                times = list(live.sent)
+                self.assertLess(max(sum(t <= u < t + span for u in times) for t in times), most)
+            with self.assertRaises(live.Quota):  # limite horaire : on s'arrête sans interroger l'API
+                live.delay(clock)
+            # Un premier refus fait attendre, le second arrête le relevé.
+            self.assertAlmostEqual(live.pause({"Retry-After": "12"}), 12.5, delta=0.6)
+            self.assertIsNone(live.pause({"Retry-After": "12"}))
+            with self.assertRaises(live.Quota):
+                live.book()
+        finally:
+            live.quota.clear()
+            live.sent.clear()
 
     def test_attente_en_cours(self):
         pts = fly([(120, 0, 0)] + LAP * 2)

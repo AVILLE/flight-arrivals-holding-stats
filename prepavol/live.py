@@ -22,10 +22,11 @@ import os
 import random
 import re
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from math import cos, radians
@@ -54,18 +55,48 @@ class BadKey(Exception):
     pass
 
 
-quota = {}  # dernier état annoncé par l'API
+quota = {}  # état du relevé en cours
+
+# Limites d'une clé gratuite : 20 requêtes / 30 s, 120 / min, 300 / h, 1 000 / jour. Des refus répétés
+# peuvent la faire révoquer : on reste en dessous, avec une marge, au lieu d'attendre le refus.
+WINDOWS = ((30, 18), (60, 100), (3600, 280), (86400, 950))
+sent, turn = deque(), threading.Lock()
+
+
+def delay(now):
+    """Secondes à attendre avant la prochaine requête ; Quota si la limite horaire ou journalière est atteinte."""
+    while sent and now - sent[0] > 86400:
+        sent.popleft()
+    wait = 0
+    for span, most in WINDOWS:
+        if len(sent) >= most and now - sent[-most] < span:
+            if span > 60:
+                raise Quota
+            wait = max(wait, span - (now - sent[-most]))
+    return wait
+
+
+def book():
+    """Réserve un créneau : une seule requête à la fois franchit ce point."""
+    with turn:
+        if quota.get("stop"):
+            raise Quota
+        while (wait := delay(time.time())) > 0:
+            time.sleep(wait + 0.2)
+        sent.append(time.time())
 
 
 def pause(headers):
-    """Secondes à attendre après un refus 429, ou None s'il vaut mieux renoncer."""
-    quota["refus"] = {k: v for k, v in headers.items() if "ratelimit" in k.lower() or k.lower() == "retry-after"}
+    """Après un refus malgré tout : attend une fois le délai demandé, puis renonce pour ce relevé."""
+    quota["refus"] = headers.get("Retry-After")
     try:
         wait = float(headers.get("Retry-After") or 0)
     except ValueError:
+        wait = 0
+    if quota.get("seen") or not 0 < wait <= 60:
+        quota["stop"] = True
         return None
-    if not 0 < wait <= 60 or time.time() + wait > quota.setdefault("fin", time.time() + 150):
-        return None
+    quota["seen"] = True
     return wait + random.random()
 
 
@@ -73,10 +104,10 @@ def get(path):
     headers = {"User-Agent": "prepa-vol/1.0"}
     if os.environ.get("ADSBLOL_KEY"):
         headers["x-api-key"] = os.environ["ADSBLOL_KEY"]
-    for n in range(6):
+    for n in range(3):
+        book()
         try:
             with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
-                quota.update(left=r.headers.get("x-ratelimit-remaining"), of=(r.headers.get("x-ratelimit-limit") or "").split(",")[0])
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
@@ -84,11 +115,11 @@ def get(path):
             if e.code in (401, 403) and "x-api-key" in headers:
                 raise BadKey from e
             if e.code == 429:
-                # Limite de débit : on attend le délai demandé par l'API, au plus 2 min 30 en tout par relevé.
-                wait = pause(e.headers)
-                if wait is None:
-                    raise Quota from e
-                time.sleep(wait)
+                with turn:  # les autres requêtes attendent aussi
+                    wait = None if quota.get("stop") else pause(e.headers)
+                    if wait is None:
+                        raise Quota from e
+                    time.sleep(wait)
                 err = Quota()
                 continue
             err = e
@@ -276,11 +307,8 @@ def report(ap, st, found, hours, now, wx):
     if ga:
         o += ["", "**Remises de gaz :** " + ", ".join(f"{f['cs']} piste {g['rwy']} à {hm(g['t'])}" for f, g in ga)]
     o += ["", f"Avions captés à moins de {RADIUS} NM : {st['seen']}."]
-    if quota.get("left"):
-        key = "avec clé" if os.environ.get("ADSBLOL_KEY") else "sans clé"
-        o += ["", f"Quota adsb.lol {key} : {quota['left']} requêtes restantes sur {quota['of']}."]
     if quota.get("refus"):
-        o += ["", "Dernier refus de l'API : " + ", ".join(f"{k} = {v}" for k, v in quota["refus"].items()) + "."]
+        o += ["", f"⚠ L'API a refusé une requête malgré l'espacement (attente demandée : {quota['refus']} s)."]
     if st["why"]:
         o += ["", f"⚠ Non vérifiés : {st['why']}."]
 
