@@ -246,7 +246,7 @@ class Secours(unittest.TestCase):
         days = [date(2026, 12, d) for d in range(1, 6)]
         t0 = calendar.timegm(days[0].timetuple())
         rows = [[t0 + k * 86400 + i * 60] for k, n in enumerate((100, 98, 40, 102, 100)) for i in range(n)]
-        self.assertEqual(thin_days(rows, days), [[t0 + 2 * 86400, 40, 99]])
+        self.assertEqual(thin_days(rows, days), [[t0 + 2 * 86400, 40, 100]])
 
 
 class Meteo(unittest.TestCase):
