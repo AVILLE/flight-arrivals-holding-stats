@@ -31,7 +31,7 @@ from math import cos, radians
 from pathlib import Path
 
 from . import airports, lightning, rain
-from .airports import AirportIndex, angle, dist
+from .airports import AirportIndex, angle, bearing, dist
 from .analyze import NM, analyze_docs, find_holds
 from .build import airport_card, background, dump, timezones
 from .ingest import compact
@@ -49,6 +49,13 @@ class Quota(Exception):
     pass
 
 
+class BadKey(Exception):
+    pass
+
+
+quota = {}  # dernier état annoncé par l'API
+
+
 def get(path):
     headers = {"User-Agent": "prepa-vol/1.0"}
     if os.environ.get("ADSBLOL_KEY"):
@@ -56,10 +63,13 @@ def get(path):
     for n in range(3):
         try:
             with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
+                quota.update(left=r.headers.get("x-ratelimit-remaining"), of=(r.headers.get("x-ratelimit-limit") or "").split(",")[0])
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
+            if e.code in (401, 403) and "x-api-key" in headers:
+                raise BadKey from e
             if e.code == 429:
                 raise Quota from e
             err = e
@@ -69,10 +79,10 @@ def get(path):
     raise err
 
 
-def around(ap):
-    """Avions de ligne à moins de 60 NM, avec leur distance `d` en NM."""
+def around(ap, radius=RADIUS):
+    """Avions de ligne à moins de `radius` NM, avec leur distance `d` en NM."""
     out = []
-    for a in json.loads(get(f"/v2/point/{ap.lat:.4f}/{ap.lon:.4f}/60"))["ac"]:
+    for a in json.loads(get(f"/v2/point/{ap.lat:.4f}/{ap.lon:.4f}/{radius}"))["ac"]:
         a["cs"] = (a.get("flight") or "").strip()
         if "lat" not in a or not re.match(AIRLINE, a["cs"]) or a["hex"].startswith("~") \
                 or a.get("category") in ("A1", "A7") or a.get("seen_pos", 0) > 60:
@@ -126,7 +136,14 @@ def survey(ap, idx, limit, now):
     # Un avion en attente est en palier ou descend doucement : ceux-là d'abord.
     inbound.sort(key=lambda a: abs(a["rate"]) > 1200)
     first = (landing + inbound)[:min(len(landing) + INBOUND, limit)]
-    rest = parked + climbing
+    rest, gone = parked + climbing, []
+    if len(parked) < 10 and os.environ.get("ADSBLOL_KEY"):
+        # Sol mal capté : on cherche aussi les avions déjà loin qui s'éloignent du terrain. Avec une clé
+        # seulement, car chacun coûte une requête et beaucoup n'en viennent pas.
+        near = {a["hex"] for a in acs}
+        gone = sorted((a for a in around(ap, 250) if a["hex"] not in near and a["d"] > RADIUS and a.get("track") is not None
+                       and abs(angle(a["track"], bearing(ap.lat, ap.lon, a["lat"], a["lon"]))) < 25), key=lambda a: a["d"])
+        rest += gone[:max(0, limit - len(first) - len(rest))]
     rest, skipped = rest[:limit - len(first)], len(rest) - max(0, limit - len(first))
 
     why = Counter()
@@ -164,7 +181,8 @@ def survey(ap, idx, limit, now):
     return {"finals": finals, "holding": holding, "checked": checked, "inbound": len(inbound),
             "flights": flights, "tracks": tracks, "docs": {d["icao"]: d for d in docs if d}, "missed": sum(d is None for d in docs) + max(0, skipped),
             "why": ", ".join(f"{k} : {n}" for k, n in why.most_common()),
-            "seen": f"{len(parked)} au sol, {len(climbing)} au départ, {len(landing)} en finale, {len(inbound)} autres en vol"}
+            "seen": f"{len(parked)} au sol, {len(climbing)} au départ, {len(landing)} en finale, {len(inbound)} autres en vol"
+                    + (f" ; {len(gone)} qui s'éloignent, jusqu'à 250 NM" if gone else "")}
 
 
 def arrivals(flights, ap, since, now):
@@ -238,6 +256,9 @@ def report(ap, st, found, hours, now, wx):
     if ga:
         o += ["", "**Remises de gaz :** " + ", ".join(f"{f['cs']} piste {g['rwy']} à {hm(g['t'])}" for f, g in ga)]
     o += ["", f"Avions captés à moins de {RADIUS} NM : {st['seen']}."]
+    if quota.get("left"):
+        key = "avec clé" if os.environ.get("ADSBLOL_KEY") else "sans clé"
+        o += ["", f"Quota adsb.lol {key} : {quota['left']} requêtes restantes sur {quota['of']}."]
     if st["why"]:
         o += ["", f"⚠ Non vérifiés : {st['why']}."]
 
@@ -324,6 +345,8 @@ def main():
         p.error(f"terrain inconnu : {e}")
     except Quota:
         raise SystemExit(QUOTA)
+    except BadKey:
+        raise SystemExit("Clé adsb.lol refusée : vérifiez le secret ADSBLOL_KEY.")
     print(text)
     icao = out["ap"]["icao"]
     liste = refresh_list(a.site, out["ap"])

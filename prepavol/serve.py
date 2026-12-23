@@ -49,6 +49,8 @@ class Handler(SimpleHTTPRequestHandler):
             status, body = 200, hit
         except live.Unknown:
             status, body = 404, {"error": f"Terrain inconnu : {code}"}
+        except live.BadKey:
+            status, body = 502, {"error": "Clé adsb.lol refusée."}
         except live.Quota:
             status, body = 429, {"error": "Quota gratuit adsb.lol atteint. Réessayez plus tard."}
         except OSError:
