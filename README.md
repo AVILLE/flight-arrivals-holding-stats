@@ -27,7 +27,18 @@ Chaque jour représente environ 3,5 Go lus en flux (1 à 4 min), dont seuls quel
 
 ## Mise à jour automatique
 
-`.github/workflows/mise-a-jour.yml` tourne deux fois par jour une fois fusionné sur `main`, et dépose la page sur la branche `site`. L'archive d'un jour paraît le lendemain.
+`.github/workflows/mise-a-jour.yml` tourne une fois par jour une fois fusionné sur `main`, et dépose la page sur la branche `site`. Inutile d'augmenter la fréquence : adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
+
+## Dernières heures, à la demande
+
+```
+python -m prepavol.live EGLL                  # 3 h, toutes compagnies
+python -m prepavol.live EGLL --compagnie AFR --heures 6
+```
+
+Ou sur GitHub : Actions > Direct > Run workflow. Le résultat s'affiche dans le résumé de l'exécution.
+
+C'est un échantillon : les avions garés transpondeur coupé manquent. Une consultation coûte jusqu'à 51 requêtes adsb.lol, sur 500 par jour sans clé (partagées entre utilisateurs d'une même adresse IP, donc aléatoire sur GitHub) ou 1 000 avec une [clé gratuite](https://www.adsb.lol/request), à enregistrer comme secret `ADSBLOL_KEY`.
 
 ## Sources
 
@@ -37,6 +48,7 @@ Chaque jour représente environ 3,5 Go lus en flux (1 à 4 min), dont seuls quel
 | METAR, TAF passés | [Aviation Weather Center](https://aviationweather.gov/data/api/) (NOAA) | gratuit, sans clé, un mois environ |
 | Pistes | [OurAirports](https://ourairports.com/data/) | gratuit, domaine public |
 | Ligne habituelle d'un indicatif | [Virtual Radar Server](https://github.com/vradarserver/standing-data) | gratuit |
+| Dernières heures | [API adsb.lol](https://api.adsb.lol/docs) | gratuit avec quota, ODbL 1.0 |
 
 ## Méthode et limites
 

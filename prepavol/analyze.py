@@ -91,11 +91,20 @@ def match_runway(points, apts, elev_max=4500):
     return best[1:] if best else None
 
 
+def climbing_out(pts, i0, i1):
+    """Vrai si la trace s'arrête en montée : départ perdu de vue, pas une arrivée."""
+    hs = [height(q) for q in pts[i0:i1 + 1]
+          if not ground(q) and height(q) is not None and pts[i1][T] - q[T] <= 90]
+    return len(hs) > 1 and hs[-1] > hs[0] + 200
+
+
 def find_end(pts, i0, i1, idx, arrival):
     """Aéroport (et piste à l'arrivée) à une extrémité du vol."""
     p = pts[i1 if arrival else i0]
     apts = idx.near(p[LAT], p[LON], 25000)
     if not apts:
+        return None, None, None
+    if arrival and climbing_out(pts, i0, i1):
         return None, None, None
     if arrival:
         fin, j = [], i1
@@ -199,14 +208,19 @@ def find_go_arounds(pts, i0, i1, ap):
 
 
 def analyze_aircraft(files, idx, prefixes):
+    docs = [json.loads(gzip.decompress(Path(f).read_bytes())) for f in files]
+    return analyze_docs(docs, idx, "^(?:" + "|".join(prefixes) + r")\d")
+
+
+def analyze_docs(docs, idx, callsign):
+    """Vols d'un avion (traces compactes d'un ou plusieurs jours) dont l'indicatif correspond."""
     pts, meta = [], {}
-    for f in files:
-        d = json.loads(gzip.decompress(Path(f).read_bytes()))
+    for d in docs:
         meta = d
         pts += d["trace"]
     pts = [p for p in pts if p[LAT] is not None]
     pts.sort(key=lambda p: p[0])
-    rx = re.compile("^(?:" + "|".join(prefixes) + r")\d")
+    rx = re.compile(callsign)
     flights = []
     for i0, i1 in split_legs(pts):
         if i1 - i0 < 5:

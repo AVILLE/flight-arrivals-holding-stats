@@ -1,9 +1,9 @@
-# Chaque jour : télécharge la veille, reconstruit la page et la dépose sur la branche « site ».
+# Une fois par jour, car adsb.lol ne publie qu'une archive par jour (vers 03:30 UTC) : télécharge la veille, reconstruit la page et la dépose sur la branche « site ».
 # Premier passage : 15 archives à lire, compter 30 à 60 min. Ensuite quelques minutes par jour.
 name: Mise à jour
 on:
   schedule:
-    - cron: "17 5,12 * * *"
+    - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
   contents: write

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from prepavol.airports import Airport, Runway
-from prepavol.analyze import NM, find_go_arounds, find_holds, match_runway, split_legs
+from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.weather import Weather
 
 
@@ -68,6 +68,11 @@ class Arrivals(unittest.TestCase):
         self.assertEqual([g["rwy"] for g in find_go_arounds(pts, 0, len(pts) - 1, airport())], ["09R"])
         pts = t0 + self.finale(0.0001)
         self.assertEqual(find_go_arounds(pts, 0, len(pts) - 1, airport()), [])
+
+    def test_depart_n_est_pas_une_arrivee(self):
+        up = [[i, 0.0001, i * 0.002, 60 * i, 160, 90, 0, None, 60 * i] for i in range(50)]
+        self.assertTrue(climbing_out(up, 0, 49))
+        self.assertFalse(climbing_out(self.finale(0.0001), 0, 49))
 
     def test_decoupage(self):
         a = fly([(300, 0, -20)])

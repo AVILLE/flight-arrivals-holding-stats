@@ -1,0 +1,33 @@
+# À la demande (Actions > Direct > Run workflow) : le résultat s'affiche dans le résumé de l'exécution.
+name: Direct
+on:
+  workflow_dispatch:
+    inputs:
+      terrain:
+        description: Terrain d'arrivée (OACI ou IATA)
+        required: true
+      heures:
+        description: Nombre d'heures (1 à 12)
+        default: "3"
+      compagnie:
+        description: Compagnie (ex. AFR), vide pour toutes
+        required: false
+permissions:
+  contents: read
+jobs:
+  direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          ADSBLOL_KEY: ${{ secrets.ADSBLOL_KEY }}
+          TERRAIN: ${{ inputs.terrain }}
+          HEURES: ${{ inputs.heures }}
+          COMPAGNIE: ${{ inputs.compagnie }}
+        run: |
+          set -o pipefail
+          python -m prepavol.live --heures "$HEURES" --compagnie "$COMPAGNIE" -- "$TERRAIN" 2>&1 | tee "$GITHUB_STEP_SUMMARY"
