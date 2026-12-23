@@ -6,6 +6,7 @@ from pathlib import Path
 
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
+from prepavol.live import current_holds, on_final
 from prepavol.weather import Weather
 
 
@@ -83,6 +84,22 @@ class Arrivals(unittest.TestCase):
         c = fly([(300, 0, 0)], alt=35000)
         d = fly([(300, 0, 0)], alt=35000, t=c[-1][0] + 9000, lon=20)
         self.assertEqual(len(split_legs(c + d)), 1)
+
+
+class Direct(unittest.TestCase):
+    def ac(self, **k):
+        return {"lat": 0.0001, "lon": -0.1, "alt_baro": 2000, "track": 90, "rate": -700, **k}
+
+    def test_finale(self):
+        self.assertEqual(on_final(self.ac(), airport()), ("09R", 6.0))
+        self.assertEqual(on_final(self.ac(lat=0.0034), airport())[0], "09L")
+        for k in ({"rate": 1500}, {"track": 270}, {"alt_baro": 9000}, {"lat": 0.05}, {"alt_baro": "ground"}):
+            self.assertIsNone(on_final(self.ac(**k), airport()), k)
+
+    def test_attente_en_cours(self):
+        pts = fly([(120, 0, 0)] + LAP * 2)
+        self.assertIsNotNone(current_holds({"trace": pts}, airport(), pts[-1][0] + 20))
+        self.assertIsNone(current_holds({"trace": pts}, airport(), pts[-1][0] + 1200))
 
 
 class Meteo(unittest.TestCase):

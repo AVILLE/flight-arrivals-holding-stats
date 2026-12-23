@@ -29,16 +29,18 @@ Chaque jour représente environ 3,5 Go lus en flux (1 à 4 min), dont seuls quel
 
 `.github/workflows/mise-a-jour.yml` tourne une fois par jour une fois fusionné sur `main`, et dépose la page sur la branche `site`. Inutile d'augmenter la fréquence : adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
 
-## Dernières heures, à la demande
+## En ce moment, à la demande
 
 ```
-python -m prepavol.live EGLL                  # 3 h, toutes compagnies
-python -m prepavol.live EGLL --compagnie AFR --heures 6
+python -m prepavol.live EGLL              # 3 dernières heures
+python -m prepavol.live EGLL --heures 6
 ```
+
+Toutes compagnies : avions en finale à l'instant et leur piste, attentes en cours, pistes utilisées heure par heure, METAR et TAF. La destination d'un avion en attente n'est pas connue : près d'autres grands aéroports, il peut aller ailleurs.
 
 Ou sur GitHub : Actions > Direct > Run workflow. Le résultat s'affiche dans le résumé de l'exécution.
 
-C'est un échantillon : les avions garés transpondeur coupé manquent. Une consultation coûte jusqu'à 51 requêtes adsb.lol, sur 500 par jour sans clé (partagées entre utilisateurs d'une même adresse IP, donc aléatoire sur GitHub) ou 1 000 avec une [clé gratuite](https://www.adsb.lol/request), à enregistrer comme secret `ADSBLOL_KEY`.
+Les atterrissages sont un échantillon : les avions garés transpondeur coupé manquent. Une consultation coûte jusqu'à 51 requêtes adsb.lol, sur 500 par jour sans clé (partagées entre utilisateurs d'une même adresse IP, donc aléatoire sur GitHub) ou 1 000 avec une [clé gratuite](https://www.adsb.lol/request), à enregistrer comme secret `ADSBLOL_KEY`.
 
 ## Sources
 

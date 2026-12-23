@@ -9,9 +9,6 @@ on:
       heures:
         description: Nombre d'heures (1 à 12)
         default: "3"
-      compagnie:
-        description: Compagnie (ex. AFR), vide pour toutes
-        required: false
 permissions:
   contents: read
 jobs:
@@ -27,7 +24,6 @@ jobs:
           ADSBLOL_KEY: ${{ secrets.ADSBLOL_KEY }}
           TERRAIN: ${{ inputs.terrain }}
           HEURES: ${{ inputs.heures }}
-          COMPAGNIE: ${{ inputs.compagnie }}
         run: |
           set -o pipefail
-          python -m prepavol.live --heures "$HEURES" --compagnie "$COMPAGNIE" -- "$TERRAIN" 2>&1 | tee "$GITHUB_STEP_SUMMARY"
+          python -m prepavol.live --heures "$HEURES" -- "$TERRAIN" 2>&1 | tee "$GITHUB_STEP_SUMMARY"
