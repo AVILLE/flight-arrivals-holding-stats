@@ -194,6 +194,10 @@ class Deroutements(unittest.TestCase):
         other = ["x", "AFR1", "DEP", "VILLE", 5 * 86400 + 4000, 5 * 86400 + 9000, None]  # autre ville, sans détour
         cut = ["x", "AFR1", "DEP", "ALT", 5 * 86400 + 80000, 6 * 86400 - 5, None]    # fichier coupé à minuit
         self.assertEqual(dict(find(self.vols(other, cut), self.POS, {"BUT"})), {})
+        # Nouveau programme : le même vol se pose deux jours de suite sur l'autre aéroport de la ville.
+        twice = [["y%d" % d, "AFR1", "DEP", "ALT", d * 86400 + 4000, d * 86400 + 9000, None] for d in (6, 7)]
+        after = [["y%d" % d, "AFR9", "ALT", "DEP", d * 86400 + 14000, d * 86400 + 19000, None] for d in (6, 7)]
+        self.assertEqual(dict(find(self.vols(*self.vols(), *twice, *after), self.POS, {"BUT"})), {})
         two = [["a", "BAW2", "DEP", x, d * 86400, d * 86400 + 5, None] for d, x in enumerate(("BUT", "BUT", "ALT"))]
         self.assertEqual(dict(find(two, self.POS, {"BUT"})), {})                  # trop peu de recul
 

@@ -31,7 +31,8 @@ def find(flights, positions, tracked, after=0):
         others[f[3]] -= 1
         (goal, n), total = others.most_common(1)[0], sum(others.values())
         # Même indicatif, même départ, au moins 3 autres jours, presque toujours la même arrivée.
-        if goal == f[3] or n < 3 or n < 0.75 * total or goal not in tracked or goal == f[2]:
+        # Déjà posé là un autre jour : changement de programme plutôt que déroutement.
+        if goal == f[3] or others[f[3]] > 0 or n < 3 or n < 0.75 * total or goal not in tracked or goal == f[2]:
             continue
         a, b = positions.get(f[3]), positions.get(goal)
         if not a or not b or (f[3] != f[2] and dist(*a, *b) > 1_500_000):

@@ -5,7 +5,9 @@ site/liste.json        terrains (avec leur lot), compagnies, jours couverts
 site/p/<lot>.json      {terrain: historique + fond de carte} ; un grand terrain seul, les petits groupés
 site/d/<OACI>.json     dernier relevé direct, fond compris (écrit par live.py)
 """
+import base64
 import csv
+import gzip
 import io
 import json
 import shutil
@@ -23,7 +25,7 @@ from .tracks import Extractor, stitch
 
 HERE = Path(__file__).parent
 ZONES = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat"
-LOT = 3_500_000  # taille visée d'un lot, en octets
+LOT = 5_000_000  # taille visée d'un lot, en octets
 AIRLINES = "https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv"
 
 
@@ -138,7 +140,8 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
                "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""), "low": thin_days(rows[icao], days),
                "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
         if wet := rain.merge([f.get(icao) for f in falls]):
-            one["rain"] = wet
+            # Images radar compressées : la moitié du poids du site, sinon.
+            one["rain"] = {"z": base64.b64encode(gzip.compress(json.dumps(wet, separators=(",", ":")).encode(), 9)).decode()}
         blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
     shutil.rmtree(site / "p", ignore_errors=True)
     (site / "p").mkdir(parents=True)

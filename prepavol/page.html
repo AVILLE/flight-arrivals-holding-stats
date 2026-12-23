@@ -277,6 +277,7 @@ async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||
  if(push)try{location.hash=I}catch{}save('ap',I);if(!quiet)msg('');const card=L.airports[I];if(card)$('ap').value=`${I} ${card[0]} ${card[2]||card[1]}`;
  $('t').textContent=I+' chargement';$('at').hidden=$('dv').hidden=true;$('st').textContent='';
  try{let x;if(mode==='h')x=(await get(`p/${card?.[4]}.json`))[I];else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`);
+  if(x.rain?.z)try{const u=Uint8Array.from(atob(x.rain.z),c=>c.charCodeAt());x.rain=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}catch{x.rain=null}
   if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
