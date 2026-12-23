@@ -1,5 +1,5 @@
-# À la demande (Actions > Direct > Run workflow) : l'aperçu s'affiche dans le résumé de l'exécution,
-# la carte animée est jointe en bas de page (direct-carte).
+# À la demande : relève un terrain et l'ajoute à la page publiée, en 2 à 4 min.
+# Sur téléphone : ouvrir Actions > Direct dans le navigateur, connecté à GitHub, puis Run workflow.
 name: Direct
 on:
   workflow_dispatch:
@@ -12,25 +12,46 @@ on:
         default: "3"
 permissions:
   contents: read
+  pages: write
+  id-token: write
+concurrency: publication
 jobs:
   direct:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -q numpy pillow h5py
+      # Dernière page publiée : on y ajoute le relevé sans refaire l'historique.
+      - uses: actions/cache/restore@v4
+        with:
+          path: site
+          key: site-${{ github.run_id }}
+          restore-keys: site-
       - env:
           ADSBLOL_KEY: ${{ secrets.ADSBLOL_KEY }}
           TERRAIN: ${{ inputs.terrain }}
           HEURES: ${{ inputs.heures }}
+          PAGE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
         run: |
           set -o pipefail
-          python -m prepavol.live --heures "$HEURES" -- "$TERRAIN" 2>&1 | tee "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+          python -m prepavol.live --heures "$HEURES" -- "$TERRAIN" 2>&1 | tee releve.md
+          rm -f site/direct.html
+          icao=$(ls -t site/d | head -1 | cut -d. -f1)
+          { echo "**[Voir la carte animée]($PAGE#$icao)** (disponible une fois ce passage terminé)"; echo; cat releve.md; } > "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
         with:
-          name: direct-carte
-          path: site/direct.html
-          retention-days: 3
+          path: site
+          key: site-${{ github.run_id }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          retention-days: 1
+      - id: pages
+        uses: actions/deploy-pages@v4

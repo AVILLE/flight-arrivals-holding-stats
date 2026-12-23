@@ -27,7 +27,7 @@ Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste rela
 ## Automatisation GitHub
 
 - **Mise à jour** : chaque jour, reconstruit la page et la publie sur GitHub Pages (à activer une fois : Settings > Pages > Source : GitHub Actions). Inutile d'augmenter la fréquence, adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
-- **Direct** : Actions > Direct > Run workflow. Aperçu dans le résumé, carte jointe en bas de page.
+- **Direct** : Actions > Direct > Run workflow, connecté à GitHub. Ajoute le relevé à la page publiée en 2 à 4 min ; le lien est dans le résumé. Seules les personnes ayant les droits d'écriture peuvent le lancer.
 
 ## Quota du direct
 

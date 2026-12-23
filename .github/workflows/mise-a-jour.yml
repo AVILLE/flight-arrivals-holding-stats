@@ -33,11 +33,17 @@ jobs:
         with:
           path: data
           key: donnees-v2-${{ github.run_id }}
+      - uses: actions/cache/save@v4  # repris par le direct
+        with:
+          path: site
+          key: site-${{ github.run_id }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+          retention-days: 1
   publier:
     needs: construire
+    concurrency: publication
     runs-on: ubuntu-latest
     environment:
       name: github-pages

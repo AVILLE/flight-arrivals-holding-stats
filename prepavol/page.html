@@ -117,7 +117,7 @@ const FILES=/*FICHIERS*/null;
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),fr=n=>String(+(+n).toFixed(1)).replace('.',','),sp=n=>String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),pl=(n,s,q=s+'s')=>sp(n)+' '+(n>1?q:s);
 let off=0,Z='UTC';const iso=t=>new Date((t+off)*1e3).toISOString(),hm=t=>iso(t).slice(11,16),dm=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7);
 const save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},mem=k=>{try{return localStorage.getItem('pv-'+k)||''}catch{return''}};
-const cache={},get=async p=>{if(FILES)return FILES[p]??Promise.reject();if(cache[p])return cache[p];const r=await fetch(p);if(!r.ok)throw 0;return cache[p]=await r.json()};
+const cache={},get=async p=>{if(FILES)return FILES[p]??Promise.reject();if(cache[p])return cache[p];const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw 0;return cache[p]=await r.json()};
 const RISK=/^(M?\d{3}V?\d*FT\S*|R\d\d[LCR]?\/\S+|[+-]?(?:VC)?(?:TS|FZ|SH|BL)(?:RA|SN|GR|GS|DZ|FG|PL)*|[+-]?(?:RA)?SN(?:RA)?|(?:BC|MI|PR)?FG|(?:BKN|OVC|VV)00\d(?:CB)?|\w*CB|(?:\d{3}|VRB)\d\d+G\d+(?:KT|MPS)|0\d00)$/;
 const wxt=s=>esc(s.replace(/ (?=(?:BECMG|PROB\d\d|FM\d{6}|TEMPO)\b)/g,(m,o,q)=>/PROB\d\d$/.test(q.slice(0,o))?' ':'\n')).replace(/[^\s]+/g,w=>RISK.test(w)?'<mark>'+w+'</mark>':w);
 const upto=(a,t)=>{let i=0,j=a.length;while(i<j){const m=i+j>>1;a[m][0]<=t?i=m+1:j=m}return a[i-1]};
