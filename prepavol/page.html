@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8">
+<html lang="fr" class="busy"><head><meta charset="utf-8">
 <title>Prépa vol</title>
 <meta name="claude:search" content="Outil de préparation des vols : carte animée des arrivées sur un aéroport, en mode historique ou direct. Choix du terrain, de la période et de la compagnie ; pistes utilisées, circuits d'attente avec leur durée, remises de gaz, METAR et TAF, frise temporelle avec lecture en boucle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -37,6 +37,11 @@ fieldset [aria-pressed=true]{background:#fff;color:#0a1c2b;font-weight:700}
 #map{position:relative;height:min(68vh,760px);min-height:580px;background:var(--sea);overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 .over{position:absolute;background:var(--chip);border-radius:4px;padding:8px 14px;pointer-events:none}
+#ld{position:absolute;inset:0;z-index:4;display:grid;place-content:center;justify-items:center;gap:4px;text-align:center;background:color-mix(in srgb,var(--sea) 82%,transparent);transition:opacity .25s}#ld.off{opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+#ld b{font-size:19px}#ld span{font-size:14px;color:var(--soft);min-height:21px}
+.scope{position:relative;width:124px;height:124px;border-radius:50%;margin-bottom:10px;border:2px solid var(--g0);background:radial-gradient(circle,transparent 32%,var(--edge) 33%,transparent 35%,transparent 64%,var(--edge) 65%,transparent 67%);overflow:hidden}
+.scope i{position:absolute;inset:0;background:conic-gradient(from 0deg,transparent 0 68%,color-mix(in srgb,var(--g0) 65%,transparent) 99%,var(--g0) 100%);animation:sweep 1.8s linear infinite}@keyframes sweep{to{transform:rotate(1turn)}}
+main{transition:opacity .25s}.busy main{opacity:.3;pointer-events:none}@media(prefers-reduced-motion:reduce){.scope i{animation:none}#ld,#ld.off,main{transition:none}}
 #stage{position:relative}.left{position:absolute;left:12px;top:12px;width:236px;display:grid;gap:8px;pointer-events:none}.left .over{position:static}
 h1{font-size:23px;line-height:1.2;margin:0;display:flex;justify-content:space-between;gap:12px;align-items:baseline}h1 span{font-size:15px;font-weight:400}
 #ti p{margin:2px 0 0;font-size:15px;display:flex;flex-wrap:wrap;gap:0 14px}#ti p i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
@@ -91,7 +96,7 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <div id="bk" hidden></div><div id="pk" role="dialog" aria-modal="true" aria-labelledby="ph" hidden><div class="top"><b id="ph"></b><button type="button" id="px" aria-label="Fermer">✕</button></div>
 <div class="crumb" id="pc"></div><div id="pg"></div><p id="pn"></p><button type="button" id="ok"></button></div></header>
 <p class="warn" id="w" role="status"></p>
-<div id="stage"><div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. Les listes sous la carte donnent les mêmes informations."></canvas>
+<div id="stage"><div id="ld" role="status"><div class="scope" aria-hidden="true"><i></i></div><b id="lt1">Chargement</b><span id="lt2"></span></div><div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. Les listes sous la carte donnent les mêmes informations."></canvas>
 <div class="over" id="pp2" hidden aria-hidden="true"></div><div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
 <div class="zoom"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zr" aria-label="Recentrer sur les arrivées">⌖</button><button id="zp" aria-pressed="true" hidden>Pluie</button></div>
 <div class="over" id="rl" hidden><span id="rs"></span><div id="rc"></div><div id="rb">Éclairs des 6 dernières min</div></div></div>
@@ -117,7 +122,10 @@ const FILES=/*FICHIERS*/null;
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),fr=n=>String(+(+n).toFixed(1)).replace('.',','),sp=n=>String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),pl=(n,s,q=s+'s')=>sp(n)+' '+(n>1?q:s);
 let off=0,Z='UTC';const iso=t=>new Date((t+off)*1e3).toISOString(),hm=t=>iso(t).slice(11,16),dm=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7);
 const save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},mem=k=>{try{return localStorage.getItem('pv-'+k)||''}catch{return''}};
-const cache={},get=async p=>{if(FILES)return FILES[p]??Promise.reject();if(cache[p])return cache[p];const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw 0;return cache[p]=await r.json()};
+const cache={},get=async(p,step)=>{if(FILES)return FILES[p]??Promise.reject();if(cache[p])return cache[p];const r=await fetch(p,{cache:'no-cache'});if(!r.ok)throw 0;if(!step||!r.body)return cache[p]=await r.json();
+ const rd=r.body.getReader(),parts=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;step(n)}return cache[p]=JSON.parse(await new Blob(parts).text())};
+// Voile de chargement : seulement au-delà de 150 ms, pour ne pas clignoter quand tout est déjà en mémoire
+let veil=0;const wait1=(a,b='')=>{$('lt1').textContent=a;$('lt2').textContent=b},busy=(a,b)=>{wait1(a,b);clearTimeout(veil);veil=setTimeout(()=>{$('ld').classList.remove('off');document.documentElement.classList.add('busy')},150)},idle=()=>{clearTimeout(veil);$('ld').classList.add('off');document.documentElement.classList.remove('busy')};
 const RISK=/^(M?\d{3}V?\d*FT\S*|R\d\d[LCR]?\/\S+|[+-]?(?:VC)?(?:TS|FZ|SH|BL)(?:RA|SN|GR|GS|DZ|FG|PL)*|[+-]?(?:RA)?SN(?:RA)?|(?:BC|MI|PR)?FG|(?:BKN|OVC|VV)00\d(?:CB)?|\w*CB|(?:\d{3}|VRB)\d\d+G\d+(?:KT|MPS)|0\d00)$/;
 const wxt=s=>esc(s.replace(/ (?=(?:BECMG|PROB\d\d|FM\d{6}|TEMPO)\b)/g,(m,o,q)=>/PROB\d\d$/.test(q.slice(0,o))?' ':'\n')).replace(/[^\s]+/g,w=>RISK.test(w)?'<mark>'+w+'</mark>':w);
 const upto=(a,t)=>{let i=0,j=a.length;while(i<j){const m=i+j>>1;a[m][0]<=t?i=m+1:j=m}return a[i-1]};
@@ -298,16 +306,16 @@ function find(v){v=v.trim().toUpperCase();if(!v)return;const c=v.split(' ')[0],A
 let job=0;
 async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||!server;
  if(push)try{location.hash=I}catch{}save('ap',I);if(!quiet)msg('');const card=L.airports[I];if(card)$('ap').value=`${I} ${card[0]} ${card[2]||card[1]}`;
- $('t').textContent=I+' chargement';$('at').hidden=$('dv').hidden=true;$('st').textContent='';
- try{let x;if(mode==='h')x=(await get(`p/${card?.[4]}.json`))[I];else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`);
+ busy(card?.[2]||card?.[1]||I,mode==='h'?'Chargement des archives':server?'Relevé du trafic en cours, 1 à 2 min':'Chargement du dernier relevé');const mo=n=>me===job&&($('lt2').textContent=`Chargement, ${fr(n/1e6)} Mo`);
+ try{let x;if(mode==='h')x=(await get(`p/${card?.[4]}.json`,mo))[I];else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`,mo);
   for(const k of['rain','bolt'])if(x[k]?.z)try{const u=Uint8Array.from(atob(x[k].z),c=>c.charCodeAt());x[k]=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}catch{x[k]=null}
   if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
-  if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();msg(typeof e==='string'?e+' Dernier jour d\'archive affiché.':`Pas de relevé direct pour ${I}. Dernier jour d'archive affiché.`);return open(0,1)}
+  if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();msg(typeof e==='string'?e+' Dernier jour d\'archive affiché.':`Pas de relevé direct pour ${I}. Dernier jour d'archive affiché.`);return await open(0,1)}
   X=null;F=[];land=[];g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);$('t').textContent=I+' pas de données';$('at').hidden=true;$('ck').textContent='';$('cn').textContent='';
   msg(typeof e==='string'?e:mode==='h'?'Historique indisponible pour ce terrain. Choisissez-en un dans la liste.':L.direct.length?`Pas de relevé direct pour ${I}. Terrains relevés : ${L.direct.join(', ')}.`:'Aucun relevé direct enregistré.')}
- finally{$('go').disabled=false}}
+ finally{if(me===job){$('go').disabled=false;idle()}}}
 function zone(){off=0;Z='UTC';if(loc&&X.tz)try{const f=new Intl.DateTimeFormat('en-US',{timeZone:X.tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}),at=mode==='d'?X.t1:day(L.days.at(-1)),q=Object.fromEntries(f.formatToParts(at*1e3).map(x=>[x.type,+x.value]));off=Math.round((Date.UTC(q.year,q.month-1,q.day,q.hour,q.minute)/1e3-at)/900)*900;Z='loc.'}catch{}
  $('zl').disabled=!X.tz;$('zu').setAttribute('aria-pressed',Z==='UTC');$('zl').setAttribute('aria-pressed',Z!=='UTC')}
 function select(note=''){nL=40;zone();panel();const c=co(),k={},w=note?[note]:[];save('co',$('co').value);X.f.forEach(r=>{const p=r[1].slice(0,3);k[p]=(k[p]||0)+1});
@@ -351,7 +359,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015
 const theme=()=>{colors();if(X)show(1);else redraw()};matchMedia('(prefers-color-scheme:dark)').onchange=theme;new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const ro=new ResizeObserver(()=>size());
 const hash=()=>{const m=location.hash.slice(1).match(/^(?:direct-)?([A-Za-z]{3,4})$/);return m&&m[1].toUpperCase()};
-(async()=>{colors();try{L=await get('liste.json')}catch{$('t').textContent='Données introuvables';msg('Lancez python -m prepavol pour créer les données.');return}
+(async()=>{colors();try{L=await get('liste.json')}catch{idle();$('t').textContent='Données introuvables';msg('Lancez python -m prepavol pour créer les données.');return}
  if(!FILES)try{const r=await fetch('api/direct?ap=');server=!!(await r.json()).error}catch{}
  $('aps').innerHTML=Object.entries(L.airports).sort((a,z)=>z[1][3]-a[1][3]).map(([i,a])=>`<option value="${i} ${esc(a[0])} ${esc(a[2]||a[1])}">${a[3]?pl(a[3],'arrivée'):'direct'}</option>`).join('');
  if(ND())$('b').textContent=`Archives du ${L.days[0]} au ${L.days.at(-1)}, construites le ${L.built.slice(0,16).replace('T',' à ')} UTC.`;$('co').value=mem('co');mode='d';
