@@ -9,6 +9,7 @@
 --sea:light-dark(#cfe0ea,#081826);--land:light-dark(#f3f1ea,#15222d);--town:light-dark(#e2dccd,#22323f);--water:light-dark(#a9c7d9,#0c2539);--edge:light-dark(#9fb4c0,#3a5366);
 --g0:light-dark(#0a5fa8,#4f9fe6);--g1:light-dark(#b26a00,#d08a1e);--hold:light-dark(#c4127f,#e85fb0);--p1:light-dark(#8fd08a,#2f7d3c);--p2:light-dark(#3fa64b,#48b455);--p3:light-dark(#f2d024,#e6cf2b);--p4:light-dark(#f59a1b,#f0941f);--p5:light-dark(#e2452a,#e8472c);--p6:light-dark(#8f1fa8,#b44bd0);--h0:light-dark(#d873b3,#f7b3d8);--h1:light-dark(#c9267f,#ee6bae);--h2:light-dark(#c41749,#ea4274);--h3:light-dark(#b80000,#e8202a);--chip:light-dark(#fffffff0,#07131fe8);--pale:light-dark(#fbe6f2,#33142a);--top:light-dark(#0a5fa8,#0b3f6d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+#bk{position:fixed;inset:0;z-index:8}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 B612,Verdana,sans-serif;overflow-x:clip}
 .in{max-width:1240px;margin:auto;padding:0 16px}
@@ -17,15 +18,16 @@ form{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
 label{font-size:14px;display:grid;gap:3px}
 input,select,button{font:16px B612,Verdana,sans-serif;min-height:44px;border-radius:4px}
 input,select{padding:0 10px;border:0;background:#fff;color:#0a1c2b;color-scheme:light;width:100%}
-#la{flex:1 1 210px;max-width:330px}#lc{flex:1 1 170px;max-width:300px}.f{display:grid;gap:3px;font-size:14px;flex:1 1 250px;max-width:360px}
-#pb{background:#fff;color:#0a1c2b;border:0;text-align:left;width:100%;padding:0 34px 0 10px;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#pb::after{content:"";position:absolute;right:14px;top:16px;width:8px;height:8px;border:solid #0a1c2b;border-width:0 2px 2px 0;transform:rotate(45deg)}
-#pp{padding-top:14px;padding-bottom:4px}#pp p{margin:12px 0 6px;font-size:14px}.quick,.days{display:flex;gap:7px;flex-wrap:wrap}#pp button{background:transparent;color:#fff;border-color:#ffffff99}#pp button.on{background:#fff;color:#0a1c2b;font-weight:700}#pp button.mid{background:#ffffff40}
-.days button{padding:3px 0;width:58px;line-height:1.2;font-size:14px;min-height:50px}.days b{display:block;font-size:17px}.hv{display:flex;gap:16px;margin-top:14px;align-items:center}.hv label{display:flex;gap:8px;align-items:center;font-size:16px}.hv input{width:118px}
-.two{position:relative;height:44px;max-width:640px;margin-top:4px}.two::before,.two i{content:"";position:absolute;top:19px;height:6px;border-radius:3px;left:0;right:0;background:#ffffff4d}.two i{background:#ffd24a}
-.two input{position:absolute;inset:0;width:100%;margin:0;padding:0;height:44px;background:none;-webkit-appearance:none;appearance:none;pointer-events:none}
-.two input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:30px;height:30px;border-radius:50%;background:#fff;border:3px solid #ffd24a;cursor:grab}.two input::-moz-range-thumb{pointer-events:auto;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #ffd24a;cursor:grab}.two input::-moz-range-track{background:none}.two input::-webkit-slider-runnable-track{background:none}
-.tk{display:flex;justify-content:space-between;max-width:640px;font-size:13px}.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;width:fit-content}.ck input{width:22px;height:22px;min-height:0;accent-color:#ffd24a}
+#la{flex:1 1 210px;max-width:330px}#lc{flex:1 1 170px;max-width:300px}
 button{min-width:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+#pp{padding-top:12px}.quick{display:flex;gap:7px;flex-wrap:wrap}#pp button{background:transparent;color:#fff;border:1px solid #ffffff99}#pp .on,#pp fieldset [aria-pressed=true]{background:#fff;color:#0a1c2b;font-weight:700}
+.fld{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin-top:10px}#pp #f0,#pp #f1{background:#fff;color:#0a1c2b;border:0;text-align:left;line-height:1.25;padding:7px 16px 7px 12px;min-width:132px}#f0 b,#f1 b{display:block;font-size:19px}#pp [aria-expanded=true]{outline:3px solid #ffd24a}
+.ck{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px}.ck input{width:22px;height:22px;min-height:0;accent-color:#ffd24a}
+header{position:relative;z-index:5}#pk{position:absolute;z-index:9;width:340px;background:var(--bg);color:var(--ink);border-radius:10px;padding:14px;box-shadow:0 10px 40px #0007}
+#pk .top{display:flex;justify-content:space-between;align-items:center;font-size:18px}#px{border:0;background:none}
+.crumb{display:grid;grid-template-columns:1fr 1fr .8fr 1fr;gap:4px;margin:6px 0 12px}.crumb button{border:0;border-bottom:3px solid var(--line);border-radius:0;background:none;padding:4px 0;line-height:1.25;font-size:16px;font-weight:700}.crumb small{display:block;font-size:13px;font-weight:400;color:var(--soft)}.crumb [aria-current=step]{border-color:var(--g0)}
+#pg{display:grid;gap:4px;min-height:212px;align-content:start}#pg button{padding:0;border:0;background:none;min-height:40px;font-variant-numeric:tabular-nums}#pg button:hover:not(:disabled){background:var(--line)}#pg button:disabled{color:var(--soft);opacity:.45;cursor:default}#pg .mid{background:light-dark(#dcebf7,#17364f);border-radius:0}#pg .on,#pg .on:hover{background:var(--g0);color:var(--bg);font-weight:700}#pg i{font-style:normal;font-size:13px;color:var(--soft);text-align:center}#pg .big{min-height:52px;background:light-dark(#eef3f7,#12283b)}#pg .sep{grid-column:1/-1;font-size:13px;color:var(--soft);margin-top:4px}
+#pn{font-size:13px;color:var(--soft);margin:8px 0 10px}#ok{width:100%;background:var(--g0);color:var(--bg);border:0;font-weight:700}
 fieldset{border:0;margin:0;padding:0;display:flex}fieldset button{background:transparent;color:#fff;border:1px solid #fff;border-radius:0}
 fieldset button:first-of-type{border-radius:4px 0 0 4px}fieldset button:last-of-type{border-radius:0 4px 4px 0;border-left:0}
 fieldset [aria-pressed=true]{background:#fff;color:#0a1c2b;font-weight:700}
@@ -70,20 +72,20 @@ mark{background:var(--pale);color:inherit;font-weight:700;padding:0 2px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:4px 10px 4px 0;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:400}
 td button{min-height:36px;padding:0 10px;font-size:14px}.more{margin:12px 0}
 footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:90ch}footer a{color:inherit}
-@media(max-width:760px){.left{display:contents}.left #dv{position:static;border-radius:0}.left #db{min-height:44px;padding:0 16px}.left #ti{position:absolute;left:12px;top:12px;width:210px}.left #at{border-radius:0;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}#at h2{grid-column:1/-1}#ae{grid-column:1}#ac{grid-column:2;grid-row:2/4;border:0;padding:0}#cs{display:block}#as b{font-size:16px}.cols,.ev{grid-template-columns:minmax(0,1fr);gap:0}#bar{grid-template-columns:1fr auto}#tl{grid-column:1/-1;grid-row:2}#map{height:50vh;min-height:330px}#la{flex:1 1 46%;max-width:none}#lc{flex:1 1 36%;max-width:none}.f{flex:1 1 180px;max-width:none}fieldset button{padding:0 11px}.days{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px 4px}.days button{flex:none}
+@media(max-width:760px){.left{display:contents}.left #dv{position:static;border-radius:0}.left #db{min-height:44px;padding:0 16px}.left #ti{position:absolute;left:12px;top:12px;width:210px}.left #at{border-radius:0;padding:12px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}#at h2{grid-column:1/-1}#ae{grid-column:1}#ac{grid-column:2;grid-row:2/4;border:0;padding:0}#cs{display:block}#as b{font-size:16px}.cols,.ev{grid-template-columns:minmax(0,1fr);gap:0}#bar{grid-template-columns:1fr auto}#tl{grid-column:1/-1;grid-row:2}#map{height:50vh;min-height:330px}#la{flex:1 1 46%;max-width:none}#lc{flex:1 1 36%;max-width:none}fieldset button{padding:0 11px}.quick{gap:6px}.quick button{flex:1 0 auto;padding:0 3px;white-space:nowrap;font-size:15px}.fld{gap:8px}.fld fieldset [aria-pressed=false]{display:none}#pp fieldset button{border-radius:4px;border:1px solid #fff;min-width:74px}#clock b{font-size:22px}#rl{padding:5px 8px;font-size:12px}#rc i{width:22px}#pp #f0,#pp #f1{flex:1;min-width:0}.fld fieldset{order:3}#dl{order:4;flex:1}
+#bk{background:#0008}#pk{position:fixed;left:0!important;right:0;top:auto!important;bottom:0;width:auto;border-radius:16px 16px 0 0;padding:16px 16px 22px}#pg button{min-height:44px}
 .day{grid-template-columns:42px repeat(24,minmax(0,1fr)) 32px;gap:0 1px}}
 </style></head><body>
 <header><form class="in" id="fo">
 <label id="la">Terrain<input id="ap" list="aps" autocomplete="off" spellcheck="false" placeholder="LHR, EGLL ou London"></label><datalist id="aps"></datalist>
 <label id="lc">Compagnie<input id="co" list="cos" autocomplete="off" spellcheck="false" placeholder="Toutes"></label><datalist id="cos"></datalist>
-<div class="f" id="lp"><span id="pl">Période</span><button type="button" id="pb" aria-expanded="false" aria-controls="pp" aria-labelledby="pl pv"><span id="pv"></span></button></div>
-<fieldset aria-label="Heures affichées"><button type="button" id="zu" aria-pressed="true">UTC</button><button type="button" id="zl" aria-pressed="false">Locale</button></fieldset>
 <button id="go" hidden>Actualiser</button></form>
-<div class="in" id="pp" hidden><p>Dernières heures, ou archives</p><div class="quick" id="qk"></div>
-<p id="dn">Un jour, ou le premier puis le dernier</p><div class="days" id="dy"></div>
-<div class="hv"><label>De <input id="h0" type="time" step="1800"></label><label>à <input id="h1" type="time" step="1800"></label></div>
-<div class="two" id="tw"><i></i><input id="r0" type="range" min="0" max="48" aria-label="Heure de début"><input id="r1" type="range" min="0" max="48" aria-label="Heure de fin"></div><div class="tk"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
-<label class="ck" id="dl"><input id="da" type="checkbox"> Seulement cette tranche horaire, chaque jour</label><button type="button" id="pc">Fermer</button></div></header>
+<div class="in" id="pp"><div class="quick" id="qk"></div>
+<div class="fld"><button type="button" id="f0" aria-haspopup="dialog"></button><span>au</span><button type="button" id="f1" aria-haspopup="dialog"></button>
+<fieldset aria-label="Heures affichées"><button type="button" id="zu" aria-pressed="true">UTC</button><button type="button" id="zl" aria-pressed="false">Locale</button></fieldset>
+<label class="ck" id="dl" hidden><input id="da" type="checkbox"> <span id="dt"></span></label></div></div>
+<div id="bk" hidden></div><div id="pk" role="dialog" aria-modal="true" aria-labelledby="ph" hidden><div class="top"><b id="ph"></b><button type="button" id="px" aria-label="Fermer">✕</button></div>
+<div class="crumb" id="pc"></div><div id="pg"></div><p id="pn"></p><button type="button" id="ok"></button></div></header>
 <p class="warn" id="w" role="status"></p>
 <div id="stage"><div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. Les listes sous la carte donnent les mêmes informations."></canvas>
 <div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
@@ -232,19 +234,32 @@ function grid(){const D={},hr=Array.from({length:24},()=>[0,0]);for(let d=Math.f
 // --- Sélection
 const co=()=>{const v=$('co').value.trim().toUpperCase();if(!v||v.startsWith('TOUTE'))return'';const k=v.slice(0,3);if(/^[A-Z]{3}$/.test(v)||(v[3]===' '&&L.airlines[k]!==undefined))return k;return Object.keys(L.airlines).find(c=>L.airlines[c].toUpperCase().includes(v))||k};
 const day=n=>Date.parse(n+'T00:00Z')/1e3,p2=n=>String(n).padStart(2,'0');
-// Période : {live: heures} ou {a, z: jours (indices), h0, h1: demi-heures, daily}, en heure affichée
-let P0={live:3},half=null;const ND=()=>L.days.length,mid=i=>day(L.days[0])+i*86400-off,clamp=(v,a,z)=>Math.max(a,Math.min(z,v)),hh=n=>p2(n>>1)+':'+(n&1?'30':'00');
-const span2=()=>[mid(P0.a)+P0.h0*1800,mid(P0.z)+P0.h1*1800],dn=i=>new Date((day(L.days[0])+i*86400)*1e3),dd=i=>p2(dn(i).getUTCDate())+'/'+p2(dn(i).getUTCMonth()+1);
-function label(){if(P0.live)return P0.live>1?`${P0.live} dernières heures`:'Dernière heure';const full=!P0.h0&&P0.h1===48,h=full?'':` ${hh(P0.h0)} à ${P0.h1===48?'24:00':hh(P0.h1)}`;return P0.a===P0.z?dd(P0.a)+(full?', journée':','+h):P0.daily&&!full?`${dd(P0.a)} au ${dd(P0.z)},${h} chaque jour`:full?`${dd(P0.a)} au ${dd(P0.z)}`:`${dd(P0.a)} ${hh(P0.h0)} au ${dd(P0.z)} ${P0.h1===48?'24:00':hh(P0.h1)}`}
-function panel(){const n=ND(),q=[];for(const v of[1,3,6,12])q.push([v+' h',{live:v},P0.live===v]);
- if(n)for(const[l,k]of[['Dernier jour',1],['7 jours',7],['14 jours',14]])if(k===1||n>=k)q.push([l,{a:n-k,z:n-1,h0:0,h1:48},!P0.live&&P0.z===n-1&&P0.a===n-k&&!P0.h0&&P0.h1===48]);
- $('qk').innerHTML=q.map((x,i)=>`<button type="button" data-i="${i}" class="${x[2]?'on':''}">${x[0]}</button>`).join('');$('qk').onclick=e=>{const b=e.target.closest('button');if(b)period({...q[b.dataset.i][1]},1)};
- $('dy').innerHTML=L.days.map((d,i)=>`<button type="button" data-i="${i}" aria-pressed="${!P0.live&&i>=P0.a&&i<=P0.z}" class="${P0.live?'':i===P0.a||i===P0.z?'on':i>P0.a&&i<P0.z?'mid':''}">${['dim','lun','mar','mer','jeu','ven','sam'][dn(i).getUTCDay()]}<b>${dn(i).getUTCDate()}</b></button>`).join('');
- const a=P0.live?0:P0.h0,z=P0.live?48:P0.h1;$('r0').value=a;$('r1').value=z;$('h0').value=hh(a);$('h1').value=z===48?'23:59':hh(z);bars();$('dl').hidden=P0.live||P0.a===P0.z||(!P0.h0&&P0.h1===48);$('da').checked=!!P0.daily;$('dn').hidden=$('tw').hidden=!n;$('pv').textContent=label()+(P0.live?'':` ${Z}`)}
-const bars=()=>{const i=$('tw').firstElementChild;i.style.left=$('r0').value/.48+'%';i.style.right=100-$('r1').value/.48+'%'};
-const past=()=>P0.live?{a:ND()-1,z:ND()-1,h0:0,h1:48}:{...P0};
-function period(p,shut){P0=p;if(p.a===p.z||p.live)p.daily=false;if(!p.live&&p.a===p.z&&p.h1<=p.h0)p.h1=Math.min(48,p.h0+1);if(!p.live&&p.daily&&p.h1<=p.h0)p.daily=false;panel();if(shut)toggle(false);const m=p.live?'d':'h',was=mode;mode=m;if(m==='d'||was!==m||!X)open(1);else select()}
-function toggle(v){$('pp').hidden=!v;$('pb').setAttribute('aria-expanded',v);half=null;if(v)$('dy').lastElementChild?.scrollIntoView({block:'nearest',inline:'end'})}
+// Période : {live: heures} ou {a, z: instants UTC, daily}. L'affichage suit UTC ou l'heure locale.
+let P0={live:3};const ND=()=>L.days.length,LO=()=>day(L.days[0]),HI=()=>day(L.days.at(-1))+86400,clamp=(v,a,z)=>Math.max(a,Math.min(z,v)),tod=t=>(t+off)%86400,lastDay=()=>({a:HI()-86400,z:HI()});
+const full=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7)+'/'+iso(t).slice(0,4);
+function panel(){const q=[1,2,3,6,12].map(v=>[v+' h',{live:v},P0.live===v]);if(ND())q.push(['Dernier jour',lastDay(),P0.a===HI()-86400&&P0.z===HI()]);
+ $('qk').innerHTML=q.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${x[2]}" class="${x[2]?'on':''}">${x[0]}</button>`).join('');$('qk').onclick=e=>{const b=e.target.closest('button');if(b)period({...q[b.dataset.i][1]})};
+ const now=Date.now()/1e3,[a,z]=P0.live?(X&&mode==='d'?[T0,T1]:[now-P0.live*3600,now]):[P0.a,P0.z];[['f0',a,'Début'],['f1',z,'Fin']].forEach(([i,t,l])=>{$(i).innerHTML=`${full(t)}<b>${hm(t)}</b>`;$(i).setAttribute('aria-label',`${l} : ${full(t)} ${hm(t)}`);$(i).disabled=!ND()});
+ const multi=!P0.live&&P0.z-P0.a>86400&&tod(P0.a)<tod(P0.z);$('dl').hidden=!multi;if(multi){$('dt').textContent=`Seulement de ${hm(P0.a)} à ${hm(P0.z)} chaque jour`;$('da').checked=!!P0.daily}}
+function period(p){P0=p;if(p.live||p.z-p.a<=86400||tod(p.a)>=tod(p.z))p.daily=false;const m=p.live?'d':'h',was=mode;mode=m;panel();if(m==='d'||was!==m||!X)open(1);else select()}
+// Sélecteur : année, mois, jour, heure. Une étape à choix unique est passée d'office.
+const MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'],VW=['Année','Mois','Jour','Heure'];
+let D0=null,side=0,step=0;const parts=t=>{const d=new Date((t+off)*1e3);return[d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes()]},inst=(y,m=0,d=1,h=0,n=0)=>Date.UTC(y,m,d,h,n)/1e3-off;
+const lim=()=>side?[D0.a+900,HI()]:[LO(),HI()-900],cur0=()=>side?D0.z:D0.a,can=(a,z)=>{const[l,h]=lim();return z>l&&a<=h};
+function opts(k){const[y,m]=parts(cur0());if(k===0)return[-1,0,1].map(i=>[y+i,inst(y+i),inst(y+i+1),y+i]);if(k===1)return MO.map((n,i)=>[n,inst(y,i),inst(y,i+1),i]);if(k===2)return Array.from({length:new Date(Date.UTC(y,m+1,0)).getUTCDate()},(_,i)=>[i+1,inst(y,m,i+1),inst(y,m,i+2),i+1]);const d=parts(cur0())[2];return Array.from({length:24},(_,h)=>[p2(h),inst(y,m,d,h),inst(y,m,d,h+1),h])}
+const only=k=>k<3&&opts(k).filter(o=>can(o[1],o[2])).length<2;
+function put(k,v){const c=parts(cur0());c[k]=v;if(k===3)c[4]=0;if(k<2)c[2]=Math.min(c[2],new Date(Date.UTC(c[0],c[1]+1,0)).getUTCDate());const[l,h]=lim(),t=clamp(inst(...c),l,h);if(side)D0.z=t;else{const len=D0.z-D0.a;D0.a=t;if(D0.z<=t)D0.z=Math.min(HI(),t+Math.max(900,len))}}
+function next(k){step=k;while(step<3&&only(step))step++;grille()}
+function grille(foc=1){const c=parts(cur0());$('ph').textContent=side?'Fin':'Début';
+ $('pc').innerHTML=VW.map((n,i)=>`<button type="button" data-k="${i}" ${i===step?'aria-current="step"':''}><small>${n}</small>${[c[0],MO[c[1]],c[2],p2(c[3])+':'+p2(c[4])][i]}</button>`).join('');
+ const g=$('pg'),cols=[3,3,7,6][step];g.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;g.dataset.c=cols;let h='';
+ if(step===2){h=['lu','ma','me','je','ve','sa','di'].map(x=>`<i>${x}</i>`).join('')+'<i></i>'.repeat((new Date(Date.UTC(c[0],c[1],1)).getUTCDay()+6)%7)}
+ h+=opts(step).map(o=>{const on=o[3]===c[step],mid=step===2&&!on&&o[2]>D0.a&&o[1]<D0.z;return`<button type="button" data-v="${o[3]}" class="${step<2?'big ':''}${on?'on':mid?'mid':''}" ${can(o[1],o[2])?'':'disabled'} ${on?'aria-pressed="true"':''}>${o[0]}</button>`}).join('');
+ if(step===3)h+=`<span class="sep">Minutes</span>`+[0,15,30,45].map(m=>{const t=inst(c[0],c[1],c[2],c[3],m),[l,z]=lim();return`<button type="button" data-m="${m}" class="${m===c[4]?'on':''}" ${t>=l&&t<=z?'':'disabled'}>${p2(m)}</button>`}).join('');
+ g.innerHTML=h;$('pn').textContent=`Archives du ${full(LO())} au ${full(HI()-1)}. Pour aujourd'hui, utilisez les boutons 1 h à 12 h.`;$('ok').textContent=side?'Afficher la période':'Choisir la fin';for(const i of[0,1])$('f'+i).setAttribute('aria-expanded',i===side);
+ [['f0',D0.a],['f1',D0.z]].forEach(([i,t])=>$(i).innerHTML=`${full(t)}<b>${hm(t)}</b>`);if(foc)(g.querySelector('.on:not(:disabled)')||g.querySelector('button:not(:disabled)'))?.focus({preventScroll:true})}
+function ask0(i){if(!D0)D0=P0.live?lastDay():{a:clamp(P0.a,LO(),HI()-900),z:clamp(P0.z,LO()+900,HI()),daily:P0.daily};side=i;$('bk').hidden=$('pk').hidden=false;const b=$('f'+i).getBoundingClientRect(),h=($('pk').offsetParent||document.body).getBoundingClientRect();$('pk').style.left=Math.max(8,Math.min(innerWidth-352,b.left))-h.left+'px';$('pk').style.top=b.bottom-h.top+8+'px';next(0)}
+function shut(apply){if(!D0)return;const p=D0,i=side;D0=null;$('bk').hidden=$('pk').hidden=true;for(const k of['f0','f1'])$(k).setAttribute('aria-expanded',false);$('f'+i).focus({preventScroll:true});if(apply)period(p);else panel()}
 function find(v){v=v.trim().toUpperCase();if(!v)return;const c=v.split(' ')[0],A=L.airports;if(A[c])return c;return Object.keys(A).find(i=>A[i][0]===c)||Object.keys(A).find(i=>(A[i][2]+' '+A[i][1]).toUpperCase().includes(v))}
 let job=0;
 async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||!server;
@@ -254,38 +269,39 @@ async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||
   if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
-  if(mode==='d'&&card?.[4]&&ND()){P0={a:ND()-1,z:ND()-1,h0:0,h1:48};mode='h';panel();msg(typeof e==='string'?e+' Dernier jour d\'archive affiché.':`Pas de relevé direct pour ${I}. Dernier jour d'archive affiché.`);return open(0,1)}
+  if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();msg(typeof e==='string'?e+' Dernier jour d\'archive affiché.':`Pas de relevé direct pour ${I}. Dernier jour d'archive affiché.`);return open(0,1)}
   X=null;F=[];land=[];g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);$('t').textContent=I+' pas de données';$('at').hidden=true;$('ck').textContent='';$('cn').textContent='';
   msg(typeof e==='string'?e:mode==='h'?'Historique indisponible pour ce terrain. Choisissez-en un dans la liste.':L.direct.length?`Pas de relevé direct pour ${I}. Terrains relevés : ${L.direct.join(', ')}.`:'Aucun relevé direct enregistré.')}
  finally{$('go').disabled=false}}
-function zone(){off=0;Z='UTC';if(loc&&X.tz)try{const f=new Intl.DateTimeFormat('en-US',{timeZone:X.tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}),at=mode==='d'?X.t1:day(L.days.at(-1)),q=Object.fromEntries(f.formatToParts(at*1e3).map(x=>[x.type,+x.value]));off=Math.round((Date.UTC(q.year,q.month-1,q.day,q.hour,q.minute)/1e3-at)/900)*900;Z='locale'}catch{}
+function zone(){off=0;Z='UTC';if(loc&&X.tz)try{const f=new Intl.DateTimeFormat('en-US',{timeZone:X.tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}),at=mode==='d'?X.t1:day(L.days.at(-1)),q=Object.fromEntries(f.formatToParts(at*1e3).map(x=>[x.type,+x.value]));off=Math.round((Date.UTC(q.year,q.month-1,q.day,q.hour,q.minute)/1e3-at)/900)*900;Z='loc.'}catch{}
  $('zl').disabled=!X.tz;$('zu').setAttribute('aria-pressed',Z==='UTC');$('zl').setAttribute('aria-pressed',Z!=='UTC')}
 function select(note=''){nH=8;nL=40;zone();panel();const c=co(),k={},w=note?[note]:[];save('co',$('co').value);X.f.forEach(r=>{const p=r[1].slice(0,3);k[p]=(k[p]||0)+1});
  $('cos').innerHTML='<option value="Toutes"></option>'+Object.entries(k).sort((a,z)=>z[1]-a[1]).map(([p,n])=>`<option value="${esc(p)} ${esc(L.airlines[p]||'')}">${pl(n,'arrivée')}</option>`).join('');
  const mine=r=>!c||r[1].startsWith(c);
- if(mode==='h'){const lo=day(L.days[0]),hi=day(L.days.at(-1))+86400;[T0,T1]=span2();T0=clamp(T0,lo,hi-1800);T1=clamp(T1,T0+1800,hi);
-  const inside=t=>{if(t<T0||t>=T1)return false;if(!P0.daily)return true;const h=(t+off)%86400/1800;return h>=P0.h0&&h<P0.h1};
+ if(mode==='h'){const lo=day(L.days[0]),hi=day(L.days.at(-1))+86400;[T0,T1]=[P0.a,P0.z];T0=clamp(T0,lo,hi-900);T1=clamp(T1,T0+900,hi);
+  const inside=t=>{if(t<T0||t>=T1)return false;if(!P0.daily)return true;return tod(t)>=tod(P0.a)&&tod(t)<tod(P0.z)};
   F=X.f.filter(r=>inside(r[0])&&mine(r)).map(r=>flight(r)).concat((X.div||[]).filter(r=>inside(r[0])&&mine(r)).map(diverted));
   const lost=!c||c===L.company?X.lost.filter(x=>inside(x[1])).length:0,seen=F.filter(f=>f.t1&&f.cs.startsWith(L.company)).length;
   if(lost>2&&lost>seen*.05)w.push(`${pl(lost,'vol')} ${L.airlines[L.company]||L.company} vers ${cur} disparus des récepteurs avant l'arrivée, contre ${sp(seen)} captés : ${lost>seen?'couverture insuffisante sur ce terrain, l\'absence d\'attente ne prouve rien.':'couverture incomplète.'}`)}
  else{T1=X.t1;T0=Math.max(X.t0,T1-P0.live*3600);F=X.f.filter(mine).map(r=>flight(r,X.t1)).filter(f=>!f.t1||f.t1>=T0);const age=Math.round((Date.now()/1e3-T1)/60);
   if(age>10)w.push(`Relevé enregistré le ${dm(T1)} à ${hm(T1)} ${Z}, pas en temps réel.`);if(P0.live*3600>X.t1-X.t0+60)w.push(`Il ne couvre que ${Math.round((X.t1-X.t0)/3600)} h.`)}
- if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(!f.q.length)f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);show()}
+ if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(!f.q.length)f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);panel();show()}
 const chg=()=>{const i=find($('ap').value)||(mode==='d'&&server&&/^[a-z]{3,4}$/i.test($('ap').value.trim())?$('ap').value.trim().toUpperCase():'');if(!i){msg(`Terrain « ${$('ap').value} » absent de la liste. Essayez un code OACI, IATA ou une ville.`);return}cur=i;open(1)};
 const home=()=>L.airports.EGLL?.[3]?'EGLL':Object.keys(L.airports).sort((a,z)=>L.airports[z][3]-L.airports[a][3])[0];
 let loc=mem('z')==='l';
 $('ap').onfocus=()=>$('ap').select();$('co').onfocus=()=>$('co').select();$('ap').onchange=chg;$('co').onchange=()=>X&&select();$('fo').onsubmit=e=>{e.preventDefault();if(mode==='d'){delete cache[`d/${cur}.json`];open()}};
-$('pb').onclick=()=>toggle($('pp').hidden);$('pc').onclick=()=>toggle(false);for(const[i,v]of[['zu',false],['zl',true]])$(i).onclick=()=>{loc=v;save('z',v?'l':'u');if(X)select()};
-$('dy').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,p=past();if(half!==null&&i!==half){const a=Math.min(half,i),z=Math.max(half,i);half=null;period({...p,a,z})}else{period({...p,a:i,z:i});half=i}};
-const hours=(a,z)=>{const p=past();if(p.a===p.z&&z<=a)z=Math.min(48,a+1);if(z===a&&a===48)a=47;period({...p,h0:a,h1:z})};
-$('r0').oninput=$('r1').oninput=e=>{let a=+$('r0').value,z=+$('r1').value;if(a>=z&&past().a===past().z){if(e.target===$('r0'))a=$('r0').value=z-1;else z=$('r1').value=a+1}$('h0').value=hh(clamp(a,0,47));$('h1').value=z>=48?'23:59':hh(z);bars()};$('r0').onchange=$('r1').onchange=()=>hours(+$('r0').value,+$('r1').value);
-const rt=v=>{const[a,b]=v.split(':').map(Number);return Math.round((a*60+b)/30)};$('h0').onchange=$('h1').onchange=()=>{if($('h0').value&&$('h1').value)hours(rt($('h0').value),rt($('h1').value))};
-$('da').onchange=()=>period({...past(),daily:$('da').checked});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pp').hidden){toggle(false);$('pb').focus()}});document.addEventListener('pointerdown',e=>{if(!$('pp').hidden&&!e.target.closest('header'))toggle(false)});
+for(const[i,v]of[['zu',false],['zl',true]])$(i).onclick=()=>{loc=loc===v?!v:v;save('z',loc?'l':'u');if(X)select()};
+$('f0').onclick=()=>ask0(0);$('f1').onclick=()=>ask0(1);$('px').onclick=$('bk').onclick=()=>shut(false);$('ok').onclick=()=>side?shut(true):ask0(1);
+$('pc').onclick=e=>{const b=e.target.closest('button');if(b){step=+b.dataset.k;grille()}};
+$('pg').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m){put(4,+b.dataset.m);grille(0);$('ok').focus()}else{put(step,+b.dataset.v);step<3?next(step+1):grille()}};
+$('pk').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();shut(false);return}if(e.key==='Tab'){const l=[...$('pk').querySelectorAll('button:not(:disabled)')],i=l.indexOf(document.activeElement);if(e.shiftKey?i<=0:i===l.length-1){e.preventDefault();l[e.shiftKey?l.length-1:0].focus()}return}
+ const m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-$('pg').dataset.c,ArrowDown:+$('pg').dataset.c}[e.key];if(!m||!e.target.closest('#pg'))return;e.preventDefault();const l=[...$('pg').querySelectorAll('button')];let i=l.indexOf(e.target)+m;while(l[i]?.disabled)i+=Math.sign(m);l[i]?.focus()};
+$('da').onchange=()=>period({...P0,daily:$('da').checked});
+
 $('db').onclick=()=>$('sv').scrollIntoView({block:'start'});$('h').onclick=$('v').onclick=$('ga').onclick=$('l').onclick=pick;$('mh2').onclick=()=>{nH+=20;lists()};$('ml').onclick=()=>{nL+=200;lists()};
 $('play').onclick=()=>set(!play);$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zr').onclick=()=>{moved=false;fit();redraw()};$('zp').onclick=()=>{wet=!wet;save('pl',wet?'1':'0');$('zp').setAttribute('aria-pressed',wet);$('rl').hidden=!wet;size()};$('rc').innerHTML=['0,5','2','5','10','20','40'].map((v,i)=>`<i style="--c:var(--p${i+1})">${v}</i>`).join('')+'<span>\u00a0mm/h</span>';$('r').oninput=()=>{const v=+$('r').value;set(false);seek(T0+v)};
 $('sp').innerHTML=[30,60,120,240,600,1800].map(v=>`<option value="${v}">Vitesse × ${v}</option>`).join('');
-addEventListener('keydown',e=>{if(e.target.closest('button,select,input'))return;const k={' ':()=>set(!play),ArrowRight:()=>{set(false);seek(t+30)},ArrowLeft:()=>{set(false);seek(t-30)}}[e.key];if(k){e.preventDefault();k()}});
+addEventListener('keydown',e=>{if(D0||e.target.closest('button,select,input'))return;const k={' ':()=>set(!play),ArrowRight:()=>{set(false);seek(t+30)},ArrowLeft:()=>{set(false);seek(t-30)}}[e.key];if(k){e.preventDefault();k()}});
 const P=new Map;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY])};cv.onpointerup=cv.onpointercancel=e=>P.delete(e.pointerId);
 cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];if(P.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;moved=true;redraw(1)}else{const k=[...P].find(([i])=>i!==e.pointerId)[1],D=p=>Math.hypot(p[0]-k[0],p[1]-k[1]);zoom(D(n)/Math.max(1,D(o)),(n[0]+k[0])/2,(n[1]+k[1])/2)}P.set(e.pointerId,n)};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
