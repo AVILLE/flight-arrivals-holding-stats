@@ -31,13 +31,15 @@ from pathlib import Path
 
 from . import airports
 from .airports import AirportIndex, angle, dist
-from .analyze import NM, analyze_docs, find_holds
+from .analyze import NM, analyze_docs, find_holds, ground, height
+from .basemap import basemap
 from .ingest import compact
 from .weather import Unavailable, Weather
 
 API = "https://api.adsb.lol"
 AIRLINE = "^[A-Z]{3}[0-9]"
 INBOUND = 15  # avions en approche vérifiés, au plus
+RADIUS = 60   # NM autour du terrain
 
 
 class Quota(Exception):
@@ -107,18 +109,21 @@ def survey(ap, idx, limit, now):
     acs = around(ap)
     finals = sorted((*f, a["cs"]) for a in acs if (f := on_final(a, ap)))
     final_cs = {f[2] for f in finals}
-    ground, climbing, inbound = [], [], []
+    parked, climbing, landing, inbound = [], [], [], []
     for a in sorted(acs, key=lambda a: a["d"]):
         if a.get("alt_baro") == "ground":
             if a["d"] < 5:
-                ground.append(a)
+                parked.append(a)
         elif a["rate"] > 500:
             climbing.append(a)
-        elif a["cs"] not in final_cs and a["d"] > 5 and 3000 < (a.get("alt_baro") or 0) - ap.elev < 22000:
+        elif a["cs"] in final_cs:
+            landing.append(a)
+        elif a["d"] > 5 and 3000 < (a.get("alt_baro") or 0) - ap.elev < 22000:
             inbound.append(a)
     # Un avion en attente est en palier ou descend doucement : ceux-là d'abord.
     inbound.sort(key=lambda a: abs(a["rate"]) > 1200)
-    first, rest = inbound[:min(INBOUND, limit)], ground + climbing
+    first = (landing + inbound)[:min(len(landing) + INBOUND, limit)]
+    rest = parked + climbing
     rest, skipped = rest[:limit - len(first)], len(rest) - max(0, limit - len(first))
 
     def one(a):
@@ -131,21 +136,75 @@ def survey(ap, idx, limit, now):
 
     with ThreadPoolExecutor(4) as ex:
         docs = list(ex.map(one, first + rest))
-    holding, checked = [], 0
+    holding, checked, tracks = [], 0, {}
     for a, d in zip(first, docs):
-        if d:
-            checked += 1
-            if h := current_holds(d, ap, now):
-                holding.append((a, h))
+        if not d:
+            continue
+        final = a["cs"] in final_cs
+        h = None if final else current_holds(d, ap, now)
+        checked += not final
+        if h:
+            holding.append((a, h))
+        if h or final:
+            tracks[a["hex"]] = (a, d, next((f[0] for f in finals if f[2] == a["cs"]), None))
     flights = [f for d in docs[len(first):] if d for f in analyze_docs([d], idx, AIRLINE)]
     return {"finals": finals, "holding": holding, "checked": checked, "inbound": len(inbound),
-            "flights": flights, "missed": sum(d is None for d in docs) + max(0, skipped)}
+            "flights": flights, "tracks": tracks, "docs": {d["icao"]: d for d in docs if d}, "missed": sum(d is None for d in docs) + max(0, skipped)}
 
 
 def arrivals(flights, ap, since, now):
     # Moins de 3 min : l'avion est peut-être encore en finale.
     return sorted((f for f in flights if f["arr"] == ap.icao and not f.get("inferred")
                    and since <= f["t1"] <= now - 180), key=lambda f: -f["t1"])
+
+
+def replay_path(doc, ap, start, end, since):
+    """Points [t, lat, lon, ft] de l'arrivée : entrée dans le rayon, ou première attente, jusqu'à `end`."""
+    pts = [p for p in doc["trace"] if since <= p[0] <= end and height(p) is not None]
+    first = len(pts)
+    while first and (dist(pts[first - 1][1], pts[first - 1][2], ap.lat, ap.lon) < RADIUS * NM
+                     or (start and pts[first - 1][0] > start - 120)):
+        first -= 1
+    out = []
+    for p in pts[first:]:
+        if not out or p[0] - out[-1][0] >= 4 or p is pts[-1]:
+            out.append([round(p[0]), round(p[1], 4), round(ap.lon + angle(p[2], ap.lon), 4),
+                        0 if ground(p) else max(50, round(height(p) - ap.elev))])
+    return out
+
+
+def replay_data(ap, st, found, hours, now, wx, lines, ref):
+    """Données de la page animée."""
+    since, flights = now - hours * 3600, []
+
+    def add(cs, typ, dep, rwy, t1, holds, path):
+        if len(path) > 5:
+            flights.append({"cs": cs, "type": typ, "dep": dep, "rwy": rwy, "t1": t1, "p": path, "holds": [
+                {k: h[k] for k in ("start", "end", "min", "lat")} | {"lon": ap.lon + angle(h["lon"], ap.lon)}
+                for h in holds if h["end"] > since and h.get("nm", 0) < 150]})
+
+    for f in found:
+        holds = [h for h in f["holds"] if h["nm"] < 150]
+        add(f["cs"], f["type"], f["dep"], f["rwy"], f["t1"], f["holds"],
+            replay_path(st["docs"][f["hex"]], ap, holds and holds[0]["start"], f["t1"] + 40, max(since, f["t0"])))
+    for a, d, rwy in st["tracks"].values():
+        pts = [p for p in d["trace"] if now - p[0] < 5400]
+        holds = find_holds(pts, 0, len(pts) - 1, ap) if pts else []
+        path = replay_path(d, ap, holds and holds[0]["start"], now, since)
+        # La trace de l'API a parfois quelques minutes de retard sur la position en direct.
+        if path and 5 < now - path[-1][0] < 600:
+            alt = a.get("alt_geom", a["alt_baro"])
+            path.append([round(now), round(a["lat"], 4), round(ap.lon + angle(a["lon"], ap.lon), 4),
+                         max(50, round(alt - ap.elev))])
+        add(a["cs"], a.get("t"), None, rwy, None, holds, path)
+    return {"ap": {"icao": ap.icao, "name": ap.name, "lat": ap.lat, "lon": ap.lon,
+                   "rw": [[a.ident, a.lat, a.lon, b.lat, b.lon] for a, b in zip(ap.runways[::2], ap.runways[1::2])]},
+            "t0": round(since), "t1": round(now), "flights": flights, "metar": wx["metar_t"], "taf": "\n".join(wx["taf"]),
+            "now": [re.sub(r"^- |\*\*", "", x) for x in lines], "map": basemap(ap, ref)}
+
+
+def taf_lines(t):
+    return re.sub(r" (?=BECMG|FM\d{6}|PROB\d\d|(?<!PROB\d\d )TEMPO)", "\n  ", t)
 
 
 def report(ap, st, found, hours, now, wx):
@@ -167,7 +226,7 @@ def report(ap, st, found, hours, now, wx):
     else:
         o.append("- **En finale** : aucun avion capté")
     if st["holding"]:
-        o += [f"- **En attente** : {a['cs']} depuis {fr(h['min'])} min, {a['alt_baro']} ft, à {round(a['d'])} NM "
+        o += [f"- **En attente ou tout juste sorti** : {a['cs']}, {fr(h['min'])} min de circuit, {a['alt_baro']} ft, à {round(a['d'])} NM "
               "(destination non confirmée)" for a, h in st["holding"]]
     elif st["checked"]:
         o.append(f"- **En attente** : aucun sur {st['checked']} avions vérifiés, "
@@ -191,8 +250,7 @@ def report(ap, st, found, hours, now, wx):
     if st["missed"]:
         o += ["", f"⚠ {st['missed']} avions au sol ou au départ non vérifiés (limite, quota ou panne)."]
 
-    taf = [re.sub(r" (?=BECMG|FM\d{6}|PROB\d\d|(?<!PROB\d\d )TEMPO)", "\n  ", t) for t in wx["taf"]]
-    for title, rows in (("METAR", wx["metar"][:4]), ("TAF en vigueur", taf)):
+    for title, rows in (("METAR", wx["metar"][:4]), ("TAF en vigueur", wx["taf"])):
         o += ["", f"### {title}", "", "```", *(rows or ["Non disponible"]), "```"]
     if found:
         o += ["", "### Détail", "", "| Posé UTC | Vol | Type | De | Piste | 40 NM | Attente |", "|---|---|---|---|---|---|---|"]
@@ -207,13 +265,15 @@ def report(ap, st, found, hours, now, wx):
 
 def current_weather(icao, hours):
     with tempfile.TemporaryDirectory() as d:
-        w, out = Weather(Path(d)), {}
+        w, out = Weather(Path(d)), {"metar_t": []}
         for key, params, field in (("metar", {"hours": hours + 1}, "rawOb"), ("taf", {}, "rawTAF")):
             try:
                 rows = w._get(key, ids=icao, **params)
             except Unavailable:
                 rows = []
-            out[key] = [r[field] for r in rows]
+            out[key] = [r[field] if key == "metar" else taf_lines(r[field]) for r in rows]
+            if key == "metar":
+                out["metar_t"] = sorted((r["obsTime"], r["rawOb"]) for r in rows)
         return out
 
 
@@ -223,6 +283,7 @@ def main():
     p.add_argument("--heures", type=int, default=3, choices=range(1, 13), metavar="1-12")
     p.add_argument("--max", type=int, default=50, help="nombre maximal d'avions vérifiés, une requête chacun")
     p.add_argument("--data", type=Path, default=Path("data"))
+    p.add_argument("--page", type=Path, default=Path("site/direct.html"), help="page animée à écrire")
     a = p.parse_args()
     code = a.terrain.strip().upper()
     airports.fetch(a.data / "ref")
@@ -237,7 +298,14 @@ def main():
         raise SystemExit("Quota adsb.lol atteint pour cette adresse. Réessayez plus tard ou fournissez "
                          "une clé gratuite dans ADSBLOL_KEY (https://www.adsb.lol/request).")
     found = arrivals(st["flights"], ap, now - a.heures * 3600, now)
-    print(report(ap, st, found, a.heures, now, current_weather(ap.icao, a.heures)))
+    wx = current_weather(ap.icao, a.heures)
+    text = report(ap, st, found, a.heures, now, wx)
+    print(text)
+    data = replay_data(ap, st, found, a.heures, now, wx,
+                       [x for x in text.split("###")[1].splitlines() if x.startswith("- ")], a.data / "ref")
+    a.page.parent.mkdir(parents=True, exist_ok=True)
+    blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    a.page.write_text((Path(__file__).parent / "direct.html").read_text().replace("/*DONNEES*/null", blob))
 
 
 if __name__ == "__main__":

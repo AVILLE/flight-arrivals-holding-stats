@@ -6,7 +6,8 @@ from pathlib import Path
 
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
-from prepavol.live import current_holds, on_final
+from prepavol.basemap import _clip_ring, _shifts
+from prepavol.live import current_holds, on_final, replay_path
 from prepavol.weather import Weather
 
 
@@ -100,6 +101,23 @@ class Direct(unittest.TestCase):
         pts = fly([(120, 0, 0)] + LAP * 2)
         self.assertIsNotNone(current_holds({"trace": pts}, airport(), pts[-1][0] + 20))
         self.assertIsNone(current_holds({"trace": pts}, airport(), pts[-1][0] + 1200))
+
+
+class Carte(unittest.TestCase):
+    def test_decoupe(self):
+        grand = [(-9, -9), (9, -9), (9, 9), (-9, 9)]
+        self.assertEqual({(abs(x), abs(y)) for x, y in _clip_ring(grand, (-1, -1, 1, 1))}, {(1, 1)})
+        self.assertEqual(_clip_ring([(5, 5), (6, 5), (6, 6)], (-1, -1, 1, 1)), [])
+        self.assertEqual(_shifts([(-179, 0), (-178, 1)], (178, -2, 183, 2)), [360])
+
+    def test_trajectoire_rejouee(self):
+        pts = fly([(1500, 0, 0)], lon=-1.4)
+        path = replay_path({"trace": pts}, airport(), None, 1500, 0)
+        self.assertLess(path[0][2], -0.9)   # commence à l'entrée dans les 60 NM
+        self.assertGreater(path[0][2], -1.05)
+        self.assertEqual(path[-1][0], 1500)
+        # Une attente plus lointaine que 60 NM reste visible.
+        self.assertLess(replay_path({"trace": pts}, airport(), 150, 1500, 0)[0][2], -1.3)
 
 
 class Meteo(unittest.TestCase):

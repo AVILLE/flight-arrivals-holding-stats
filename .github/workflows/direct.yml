@@ -1,4 +1,5 @@
-# À la demande (Actions > Direct > Run workflow) : le résultat s'affiche dans le résumé de l'exécution.
+# À la demande (Actions > Direct > Run workflow) : l'aperçu s'affiche dans le résumé de l'exécution,
+# la carte animée est jointe en bas de page (direct-carte).
 name: Direct
 on:
   workflow_dispatch:
@@ -27,3 +28,8 @@ jobs:
         run: |
           set -o pipefail
           python -m prepavol.live --heures "$HEURES" -- "$TERRAIN" 2>&1 | tee "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: direct-carte
+          path: site/direct.html
+          retention-days: 3

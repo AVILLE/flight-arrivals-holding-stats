@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Direct terrain</title>
+<meta name="claude:search" content="Carte animée des dernières arrivées sur un aéroport, toutes compagnies : trajectoires rejouées en boucle, pause, réglage de vitesse et frise temporelle, circuits d'attente avec leur durée, avions en finale, pistes utilisées, METAR et TAF.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#07131f);--ink:light-dark(#0a1c2b,#e6eef5);--soft:light-dark(#51636f,#9db0be);--line:light-dark(#d3dbe0,#24394a);
+--sea:light-dark(#cfe0ea,#081826);--land:light-dark(#f3f1ea,#15222d);--town:light-dark(#e2dccd,#22323f);--water:light-dark(#a9c7d9,#0c2539);--edge:light-dark(#9fb4c0,#3a5366);
+--g0:light-dark(#0a5fa8,#4f9fe6);--g1:light-dark(#b26a00,#d08a1e);--hold:light-dark(#c4127f,#e85fb0);--chip:light-dark(#fffffff0,#07131fe8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 B612,Verdana,sans-serif;overflow-x:clip}
+#map{position:relative;height:min(68vh,760px);min-height:380px;background:var(--sea);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.over{position:absolute;background:var(--chip);border-radius:4px;padding:8px 14px;pointer-events:none}
+#ti{left:12px;top:12px;max-width:min(420px,calc(100% - 84px))}
+h1{font-size:clamp(19px,2.6vw,27px);line-height:1.15;margin:0}#ti p{margin:3px 0 0;font-size:14px}
+#clock{left:12px;bottom:12px;font-size:14px}#clock b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
+button,select{font:16px B612,Verdana,sans-serif;min-height:44px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);cursor:pointer}
+:focus-visible{outline:3px solid var(--g0);outline-offset:2px}
+.in{max-width:1240px;margin:auto;padding:0 16px}
+#bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0 6px}
+#play{min-width:104px;background:var(--ink);color:var(--bg);border:0;font-weight:700}
+#tl{position:relative;padding-top:24px}#marks{position:absolute;left:8px;right:8px;top:0;height:24px}
+#marks i{position:absolute;bottom:0;width:3px;height:12px;margin-left:-1px;background:var(--c)}
+#marks u{position:absolute;top:0;height:9px;min-width:4px;background:var(--hold);border-radius:2px}
+#tl input{width:100%;margin:0;height:30px;accent-color:var(--ink);display:block;cursor:pointer}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;padding-bottom:6px}
+.key span::before{content:"";display:inline-block;width:16px;height:4px;background:var(--c);margin-right:7px;vertical-align:4px;border-radius:2px}
+.cols{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:34px}
+h2{font-size:21px;line-height:1.2;margin:26px 0 8px}p{max-width:70ch}ul{padding-left:20px;margin:0}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}th{color:var(--soft);font-weight:400}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+.wx{font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 10px}
+footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:85ch}footer a{color:inherit}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:0}#bar{grid-template-columns:1fr auto}#tl{grid-column:1/-1;grid-row:2}#map{height:62vh}}
+</style></head><body>
+<div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. La liste sous la carte donne les mêmes vols."></canvas>
+<div class="over" id="ti"><h1 id="t"></h1><p id="st"></p></div>
+<div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
+<div class="zoom"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zr" aria-label="Recentrer sur les arrivées">⌖</button></div></div>
+<div class="in">
+<div id="bar"><button id="play">Pause</button><div id="tl"><div id="marks" aria-hidden="true"></div><input id="r" type="range" min="0" max="1000" value="0" aria-label="Heure affichée"><div class="ends"><span id="e0"></span><span id="e1"></span></div></div>
+<select id="sp" aria-label="Vitesse"><option value="30">Vitesse × 30</option><option value="60">Vitesse × 60</option><option value="120" selected>Vitesse × 120</option><option value="240">Vitesse × 240</option></select></div>
+<div class="key" id="k"></div>
+<div class="cols"><section><h2>Arrivées captées</h2><table><thead><tr><th>Posé UTC</th><th>Vol</th><th>De</th><th>Piste</th><th>Attente</th></tr></thead><tbody id="l"></tbody></table></section>
+<section><h2>À la fin de l'enregistrement</h2><ul id="now"></ul><h2>METAR à l'heure affichée</h2><p class="wx" id="m"></p><h2>TAF en vigueur</h2><p class="wx" id="taf"></p></section></div>
+<footer><p>Échantillon : les avions garés transpondeur coupé manquent, une absence d'attente ne prouve rien. Aide à la préparation, ne remplace pas l'ATIS. Fond de carte schématique, impropre à la navigation.</p>
+<p>Trajectoires <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Fond <a href="https://www.naturalearthdata.com">Natural Earth</a>. Météo <a href="https://aviationweather.gov">Aviation Weather Center</a>. Pistes <a href="https://ourairports.com">OurAirports</a>.</p></footer></div>
+<script>
+{
+const X=/*DONNEES*/null;
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),fr=n=>String(n).replace('.',',');
+const hm=t=>new Date(t*1e3).toISOString().slice(11,16),K=Math.cos(X.ap.lat*Math.PI/180);
+const N=(la,lo)=>[(lo-X.ap.lon)*60*K,(X.ap.lat-la)*60]; // NM depuis le terrain
+const T0=X.t0,T1=X.t1,F=X.flights;
+F.forEach(f=>{f.q=f.p.map(p=>[p[0],...N(p[1],p[2]),p[3]]);f.holds.forEach(h=>h.c=N(h.lat,h.lon))});
+// Couleur par sens d'atterrissage, le plus fréquent d'abord
+const land=F.filter(f=>f.t1),cnt={};F.forEach(f=>{if(f.rwy)cnt[f.rwy]=(cnt[f.rwy]||0)+1});
+const hd=r=>+(r||'0').slice(0,2)*10,rw=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]),same=(a,b)=>Math.abs((hd(a)-hd(b)+540)%360-180)<40;
+const G=r=>r&&rw[0]&&!same(r,rw[0])?1:0;
+let C={},t=T0,play=!matchMedia('(prefers-reduced-motion:reduce)').matches,view,W,H,hold=0;
+const cv=$('c'),g=cv.getContext('2d'),bg=document.createElement('canvas'),b=bg.getContext('2d');
+const colors=()=>{const p=document.createElement('i');document.body.append(p);for(const n of['ink','soft','sea','land','town','water','edge','g0','g1','hold','chip','bg']){p.style.color=`var(--${n})`;C[n]=getComputedStyle(p).color}p.remove()};
+const S=(x,y)=>[W/2+(x-view.x)*view.z,H/2+(y-view.y)*view.z];
+function fit(){let a=[[0,0]];F.forEach(f=>f.q.forEach(p=>{if(Math.hypot(p[1],p[2])<32)a.push([p[1],p[2]])}));F.forEach(f=>f.holds.forEach(h=>a.push([h.c[0]-6,h.c[1]-6],[h.c[0]+6,h.c[1]+6])));
+ const x=a.map(p=>p[0]),y=a.map(p=>p[1]),x0=Math.min(...x),x1=Math.max(...x),y0=Math.min(...y),y1=Math.max(...y);
+ view={x:(x0+x1)/2,y:(y0+y1)/2,z:Math.min((W-50)/Math.max(20,x1-x0),(H-90)/Math.max(20,y1-y0))}}
+const line=(c,pts)=>pts.forEach((p,i)=>{const s=S(...N(p[1],p[0]));i?c.lineTo(...s):c.moveTo(...s)});
+function base(){const d=devicePixelRatio||1;b.setTransform(d,0,0,d,0,0);b.fillStyle=C.sea;b.fillRect(0,0,W,H);
+ const poly=(l,c,s)=>{b.beginPath();l.forEach(p=>p.forEach(r=>{line(b,r);b.closePath()}));b.fillStyle=c;b.fill('evenodd');if(s){b.strokeStyle=s;b.lineWidth=1;b.stroke()}};
+ const M=X.map;poly(M.land,C.land,C.edge);poly(M.town,C.town);poly(M.lake,C.water);
+ b.strokeStyle=C.water;b.lineWidth=1.5;b.beginPath();M.river.forEach(l=>line(b,l));b.stroke();
+ b.setLineDash([6,4]);b.strokeStyle=C.edge;b.beginPath();M.border.forEach(l=>line(b,l));b.stroke();
+ b.setLineDash([2,5]);b.font='13px B612,Verdana,sans-serif';b.textAlign='center';b.textBaseline='alphabetic';const o=S(0,0);
+ for(const r of[10,20,40]){const R=r*view.z;b.beginPath();b.arc(...o,R,0,7);b.stroke();if(R>45){b.fillStyle=C.soft;b.fillText(r+' NM',o[0],o[1]+R-5)}}b.setLineDash([]);
+ b.fillStyle=C.soft;const used=[];for(const[n,lo,la]of M.place){const s=S(...N(la,lo)),w=b.measureText(n).width/2+5;if(s[0]<w||s[0]>W-w||s[1]<16||s[1]>H-8||Math.hypot(s[0]-o[0],s[1]-o[1])<46||used.some(u=>Math.abs(u[0]-s[0])<u[2]+w&&Math.abs(u[1]-s[1])<18))continue;used.push([...s,w]);b.fillText(n,...s)}
+ b.strokeStyle=C.ink;b.lineCap='butt';b.lineWidth=Math.max(2.5,view.z*.05);X.ap.rw.forEach(r=>{b.beginPath();b.moveTo(...S(...N(r[1],r[2])));b.lineTo(...S(...N(r[3],r[4])));b.stroke()});
+ F.forEach(f=>{b.globalAlpha=.16;b.strokeStyle=C['g'+G(f.rwy)];b.lineWidth=1.5;b.beginPath();f.q.forEach((p,i)=>{const s=S(p[1],p[2]);i&&p[0]-f.q[i-1][0]<(f.t1?180:600)?b.lineTo(...s):b.moveTo(...s)});b.stroke()});b.globalAlpha=1}
+function at(f){const q=f.q;if(t<q[0][0]||t>q.at(-1)[0]+(f.t1?25:180))return null;let a=0,z=q.length-1;while(z-a>1){const m=a+z>>1;q[m][0]<=t?a=m:z=m}
+ const p=q[a],n=q[Math.min(z,q.length-1)],d=n[0]-p[0];if(d>(f.t1?180:600))return null;const k=d?Math.max(0,Math.min(1,(t-p[0])/d)):0;
+ return{i:a,x:p[1]+(n[1]-p[1])*k,y:p[2]+(n[2]-p[2])*k,alt:p[3]+(n[3]-p[3])*k,h:Math.atan2(n[1]-p[1],p[2]-n[2])}}
+const hit=(a,l)=>l.some(r=>a[0]<r[2]&&a[2]>r[0]&&a[1]<r[3]&&a[3]>r[1]);
+function chip(txt,col,s,boxes,force,fill,o=13){g.font=`${force?'700 15':'13'}px B612,Verdana,sans-serif`;const w=g.measureText(txt).width+12,h=force?25:20;
+ const at=[[s[0]+o,s[1]-h/2],[s[0]-w-o,s[1]-h/2],[s[0]-w/2,s[1]-h-o],[s[0]-w/2,s[1]+o],[s[0]+o,s[1]+o],[s[0]+o,s[1]-h-o]].map(p=>[p[0],p[1],p[0]+w,p[1]+h]);
+ let r=at.find(a=>a[0]>2&&a[2]<W-2&&a[1]>2&&a[3]<H-2&&!hit(a,boxes));if(!r){if(!force)return;r=at.find(a=>a[0]>2&&a[2]<W-2)||at[2]}boxes.push(r);g.fillStyle=fill||C.chip;g.beginPath();g.roundRect(r[0],r[1],w,h,4);g.fill();g.fillStyle=col;g.textAlign='left';g.textBaseline='middle';g.fillText(txt,r[0]+6,r[1]+h/2+1)}
+function frame(){const d=devicePixelRatio||1;g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0);g.setTransform(d,0,0,d,0,0);g.lineJoin='round';
+ const A=[],boxes=panels.map(b=>[...b]);let landed=0;
+ for(const f of F){if(f.t1&&f.t1<=t)landed++;const p=at(f);if(!p)continue;const s=S(p.x,p.y),q=f.q;A.push({f,p,s});boxes.push([s[0]-8,s[1]-8,s[0]+8,s[1]+8]);
+  for(let i=p.i;i>=0&&t-q[i][0]<420;i--){const a=q[i],e=i===p.i?[t,p.x,p.y]:q[i+1];if(e[0]-a[0]>(f.t1?180:600))continue;const inH=f.holds.some(h=>a[0]>=h.start-5&&a[0]<h.end);
+   g.globalAlpha=inH?1:Math.max(.12,.9-(t-a[0])/480);g.strokeStyle=inH?C.hold:C['g'+G(f.rwy)];g.lineWidth=inH?3.5:2.5;g.beginPath();g.moveTo(...S(a[1],a[2]));g.lineTo(...S(e[1],e[2]));g.stroke()}
+  g.globalAlpha=1}
+ // Attentes : compteur pendant le circuit, total affiché ensuite jusqu'à l'atterrissage
+ for(const{f}of A)for(const h of f.holds)if(t>=h.start){const on=t<h.end,m=on?Math.max(1,Math.ceil((t-h.start)/60)):Math.max(1,Math.round(h.min));
+  chip(`${f.cs} attente ${m} min`,C.bg,S(...h.c),boxes,1,C.hold,Math.min(90,3.2*view.z+6))}
+ for(const{f,p,s}of A){const on=f.holds.some(h=>t>=h.start&&t<h.end);g.save();g.translate(...s);g.rotate(p.h);g.beginPath();g.moveTo(0,-10);g.lineTo(6.5,8);g.lineTo(0,4.5);g.lineTo(-6.5,8);g.closePath();g.fillStyle=on?C.hold:C['g'+G(f.rwy)];g.strokeStyle=C.bg;g.lineWidth=2;g.stroke();g.fill();g.restore()}
+ A.sort((a,z)=>Math.hypot(a.p.x,a.p.y)-Math.hypot(z.p.x,z.p.y)).forEach(({f,p,s})=>chip(`${f.cs} ${p.alt<50?'posé':Math.round(p.alt/100)*100+' ft'}`,C.ink,s,boxes));
+ g.font='700 14px B612,Verdana,sans-serif';g.textAlign='center';g.textBaseline='middle';
+ $('ck').textContent=hm(t)+' UTC';$('cn').textContent=`${landed} posé${landed>1?'s':''} sur ${land.length}`;
+ const r=$('r');if(document.activeElement!==r||play)r.value=t-T0;r.setAttribute('aria-valuetext',hm(t)+' UTC');
+ const m=X.metar.filter(x=>x[0]<=t).at(-1)||X.metar[0],v=m?m[1]:'Non disponible';if($('m').textContent!==v)$('m').textContent=v}
+let q=0;const ask=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;frame()})},redraw=()=>{base();ask()};
+function size(){const r=$('map').getBoundingClientRect(),d=devicePixelRatio||1,first=!W;W=r.width;H=r.height;for(const c of[cv,bg]){c.width=W*d;c.height=H*d}panels=['ti','clock','zi','zo','zr'].map(i=>{const e=$(i).getBoundingClientRect();return[e.left-r.left-4,e.top-r.top-4,e.right-r.left+4,e.bottom-r.top+4]});if(first||!moved)fit();redraw()}
+let panels=[],moved=false,last=0;
+function tick(n){const dt=Math.min(100,n-last)/1e3;last=n;if(play){if(t>=T1){hold+=dt;if(hold>1.5){hold=0;t=T0}}else t=Math.min(T1,t+dt*+$('sp').value);frame()}requestAnimationFrame(tick)}
+const set=p=>{play=p;$('play').textContent=p?'Pause':'Lecture';ask()},seek=v=>{t=Math.max(T0,Math.min(T1,v));hold=0;ask()};
+const zoom=(k,x=W/2,y=H/2)=>{const z=Math.max(1.2,Math.min(160,view.z*k));k=z/view.z;view.x+=(x-W/2)/view.z*(1-1/k);view.y+=(y-H/2)/view.z*(1-1/k);view.z=z;moved=true;redraw()};
+$('play').onclick=()=>set(!play);$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zr').onclick=()=>{moved=false;fit();redraw()};
+$('r').max=T1-T0;$('r').step=5;$('r').oninput=()=>{set(false);seek(T0+ +$('r').value)};
+addEventListener('keydown',e=>{if(e.target.closest('button,select,input'))return;if(e.key===' '){e.preventDefault();set(!play)}else if(e.key==='ArrowRight'){set(false);seek(t+30)}else if(e.key==='ArrowLeft'){set(false);seek(t-30)}});
+const P=new Map;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY])};cv.onpointerup=cv.onpointercancel=e=>P.delete(e.pointerId);
+cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];if(P.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;moved=true;redraw()}else{const[k]=[...P].find(([i])=>i!==e.pointerId).slice(1),D=p=>Math.hypot(p[0]-k[0],p[1]-k[1]);zoom(D(n)/Math.max(1,D(o)),(n[0]+k[0])/2,(n[1]+k[1])/2)}P.set(e.pointerId,n)};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
+// Textes
+const lr={};land.forEach(f=>{if(f.rwy)lr[f.rwy]=(lr[f.rwy]||0)+1});const tr=Object.entries(lr).sort((a,z)=>z[1]-a[1]),nh=F.filter(f=>f.holds.length).length;
+document.title=`Direct ${X.ap.icao}`;$('t').textContent=tr.length?`${X.ap.icao} : piste ${tr[0][0]} pour ${tr[0][1]} arrivée${tr[0][1]>1?'s':''} sur ${land.length}`:`${X.ap.icao} : aucune arrivée captée`;
+$('st').textContent=`Toutes compagnies, ${hm(T0)} à ${hm(T1)} UTC le ${new Date(T1*1e3).toISOString().slice(0,10).split('-').reverse().join('/')}. ${nh?nh+' vol'+(nh>1?'s':'')+' avec attente.':'Aucune attente détectée.'}`;
+$('e0').textContent=hm(T0);$('e1').textContent=hm(T1);
+const pc=v=>Math.max(0,Math.min(100,(v-T0)/(T1-T0)*100));
+$('marks').innerHTML=F.flatMap(f=>f.holds.map(h=>`<u style="left:${pc(h.start)}%;width:${pc(h.end)-pc(h.start)}%"></u>`)).join('')+land.map(f=>`<i style="left:${pc(f.t1)}%;--c:var(--g${G(f.rwy)})"></i>`).join('');
+$('k').innerHTML=[0,1].map(i=>[i,rw.filter(r=>G(r)===i)]).filter(x=>x[1].length).map(([i,r])=>`<span style="--c:var(--g${i})">Arrivée piste ${r.map(esc).join(', ')}</span>`).join('')+(nh?'<span style="--c:var(--hold)">Circuit d\'attente</span>':'');
+const min=f=>f.holds.reduce((a,h)=>a+h.min,0);
+$('l').innerHTML=[...F].map((f,i)=>[f,i]).filter(x=>x[0].t1).sort((a,z)=>z[0].t1-a[0].t1).map(([f,i])=>`<tr><td><button data-i="${i}" aria-label="Voir l'arrivée de ${esc(f.cs)}">${hm(f.t1)}</button></td><td>${esc(f.cs)} ${esc(f.type)}</td><td>${esc(f.dep||'?')}</td><td>${esc(f.rwy||'?')}</td><td>${f.holds.length?fr(+min(f).toFixed(1))+' min':''}</td></tr>`).join('')||'<tr><td colspan="5">Rien de capté : couverture insuffisante ou aucun trafic.</td></tr>';
+$('l').onclick=e=>{const x=e.target.closest('button');if(!x)return;const f=F[x.dataset.i];seek(f.holds.length?f.holds[0].start-60:Math.max(f.q[0][0],f.t1-600));set(true);$('map').scrollIntoView({block:'start'})};
+$('now').innerHTML=X.now.map(s=>`<li>${esc(s)}</li>`).join('');$('taf').textContent=X.taf||'Non disponible';
+colors();for(const m of[matchMedia('(prefers-color-scheme:dark)')])m.onchange=()=>{colors();redraw()};new MutationObserver(()=>{colors();redraw()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const ro=new ResizeObserver(size);ro.observe($('map'));document.fonts?.ready.then(()=>W&&size());size();set(play);requestAnimationFrame(tick);
+window.__direct={seek,set,get t(){return t}};
+}
+</script></body></html>

@@ -38,7 +38,9 @@ python -m prepavol.live EGLL --heures 6
 
 Toutes compagnies : avions en finale à l'instant et leur piste, attentes en cours, pistes utilisées heure par heure, METAR et TAF. La destination d'un avion en attente n'est pas connue : près d'autres grands aéroports, il peut aller ailleurs.
 
-Ou sur GitHub : Actions > Direct > Run workflow. Le résultat s'affiche dans le résumé de l'exécution.
+La commande écrit aussi `site/direct.html`, carte animée autonome : arrivées rejouées en boucle, pause, frise temporelle, vitesse, durée affichée sur chaque circuit d'attente.
+
+Ou sur GitHub : Actions > Direct > Run workflow. L'aperçu s'affiche dans le résumé de l'exécution, la carte est jointe en bas de page.
 
 Les atterrissages sont un échantillon : les avions garés transpondeur coupé manquent. Une consultation coûte jusqu'à 51 requêtes adsb.lol, sur 500 par jour sans clé (partagées entre utilisateurs d'une même adresse IP, donc aléatoire sur GitHub) ou 1 000 avec une [clé gratuite](https://www.adsb.lol/request), à enregistrer comme secret `ADSBLOL_KEY`.
 
@@ -51,6 +53,7 @@ Les atterrissages sont un échantillon : les avions garés transpondeur coupé m
 | Pistes | [OurAirports](https://ourairports.com/data/) | gratuit, domaine public |
 | Ligne habituelle d'un indicatif | [Virtual Radar Server](https://github.com/vradarserver/standing-data) | gratuit |
 | Dernières heures | [API adsb.lol](https://api.adsb.lol/docs) | gratuit avec quota, ODbL 1.0 |
+| Fond de carte | [Natural Earth](https://www.naturalearthdata.com) 1:10M, intégré à la page | gratuit, domaine public |
 
 ## Méthode et limites
 
