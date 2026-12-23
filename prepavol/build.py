@@ -2,7 +2,9 @@
 
 site/index.html        la page (historique et direct)
 site/liste.json        terrains (avec leur lot), compagnies, jours couverts
-site/p/<lot>.json      {terrain: historique + fond de carte} ; un grand terrain seul, les petits groupés
+site/p/<lot>.json      {terrain: historique} ; un grand terrain seul, les petits groupés
+site/m/<OACI>.json     fond de carte
+site/terrains.json     aéroports du monde et pistes, pour le direct
 site/d/<OACI>.json     dernier relevé direct, fond compris (écrit par live.py)
 """
 import base64
@@ -50,6 +52,14 @@ def airport_card(ap):
                    for a, b in zip(ap.runways[::2], ap.runways[1::2])]}
 
 
+def world(idx, wanted):
+    """Terrains du monde pour le direct dans la page ; pistes des terrains suivis et de leurs voisins."""
+    keep = {a.icao for i in wanted for _, a in idx.near(idx.by_icao[i].lat, idx.by_icao[i].lon, 60000)}
+    return {"all": [[a.icao, round(a.lat, 4), round(a.lon, 4), a.elev] for a in idx.by_icao.values()],
+            "rw": {i: [[r.ident, round(r.lat, 6), round(r.lon, 6), round(r.hdg, 2), round(r.length)]
+                       for r in idx.by_icao[i].runways] for i in sorted(keep)}}
+
+
 def thin_days(rows, days):
     """Journées où un terrain compte moins de 60 % de ses arrivées habituelles : [[début du jour, captées, habituelles]]."""
     count = Counter(r[0] // 86400 for r in rows)
@@ -69,6 +79,18 @@ def timezones(ref: Path):
     if not f.exists():
         f.write_bytes(urllib.request.urlopen(ZONES, timeout=30).read())
     return {r[5]: r[11] for r in csv.reader(io.StringIO(f.read_text("utf-8"))) if len(r) > 11 and "/" in r[11]}
+
+
+def static(site: Path, data: Path, idx, icaos=None):
+    """Page, analyse du direct, terrains du monde et fonds de carte."""
+    site.mkdir(parents=True, exist_ok=True)
+    shutil.copy(HERE / "page.html", site / "index.html")
+    shutil.copy(HERE / "direct.js", site / "direct.js")
+    zones, wanted = timezones(data / "ref"), tracked()
+    dump(site / "terrains.json", {**world(idx, wanted), "tz": {i: zones[i] for i in wanted if i in zones}})
+    for i in icaos or wanted:
+        if not (site / "m" / f"{i}.json").exists():
+            dump(site / "m" / f"{i}.json", background(idx.by_icao[i], data))
 
 
 def background(ap, data: Path):
@@ -144,7 +166,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
         seen.update(r[1][:3] for r in rows[icao])
         one = {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
                "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""), "low": thin_days(rows[icao], days),
-               "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
+               "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, [])}
         if wet := rain.merge([f.get(icao) for f in falls]):
             one["rain"] = zipped(wet)
         flashes = [[int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()), b[icao]]
@@ -169,5 +191,5 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
                                "days": [d.isoformat() for d in sorted(days)], "company": prefixes[0],
                                "airlines": {c: names.get(c, "") for c, _ in seen.most_common()}, "airports": cards,
                                "direct": sorted(f.stem for f in (site / "d").glob("*.json"))})
-    shutil.copy(HERE / "page.html", site / "index.html")
+    static(site, data, idx)
     return rows

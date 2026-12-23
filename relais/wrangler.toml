@@ -1,0 +1,17 @@
+name = "relais-prepa-vol"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Seule page autorisée à appeler le relais depuis un navigateur.
+ORIGINE = "https://aville.github.io"
+
+# Deux secrets à ajouter dans Cloudflare, jamais ici : ADSBLOL_KEY et CODE.
+
+[[durable_objects.bindings]]
+name = "GARDE"
+class_name = "Garde"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Garde"]

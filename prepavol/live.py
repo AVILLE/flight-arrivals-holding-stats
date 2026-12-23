@@ -35,7 +35,7 @@ from pathlib import Path
 from . import airports, lightning, rain
 from .airports import AirportIndex, angle, bearing, dist
 from .analyze import NM, analyze_docs, find_holds
-from .build import airport_card, background, dump, timezones
+from .build import airport_card, background, dump, static, timezones
 from .ingest import compact
 from .tracks import AIRLINE, arrival_path, flight_row, row
 from .weather import Unavailable, Weather
@@ -401,7 +401,7 @@ def main():
     icao = out["ap"]["icao"]
     liste = refresh_list(a.site, out["ap"])
     page = (Path(__file__).parent / "page.html").read_text()
-    (a.site / "index.html").write_text(page)
+    static(a.site, a.data, AirportIndex(a.data / "ref"), [icao])
     # Carte autonome de ce relevé : un seul fichier, sans serveur ni réseau.
     files = {"liste.json": {**liste, "airports": {icao: liste["airports"][icao][:3] + [0]}, "days": [], "direct": [icao]},
              f"d/{icao}.json": out}

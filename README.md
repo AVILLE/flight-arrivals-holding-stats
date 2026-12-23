@@ -73,3 +73,7 @@ Jusqu'à 52 requêtes adsb.lol par relevé. Une [clé gratuite](https://www.adsb
 - **TAF** : relevés toutes les 2 h ; un amendement remplacé entre deux relevés peut manquer.
 - **Compagnie** : d'après le préfixe de l'indicatif. British Airways apparaît ainsi sous BAW et SHT.
 - **Fond de carte** schématique, impropre à la navigation.
+
+## Direct actualisé à l'ouverture
+
+Avec le petit serveur du dossier `relais/`, la page actualise elle-même le direct si le dernier relevé a plus de 5 minutes. Installation : [relais/README.md](relais/README.md).

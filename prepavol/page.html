@@ -31,8 +31,9 @@ header{position:relative;z-index:5}#pk{position:absolute;z-index:9;width:340px;b
 fieldset{border:0;margin:0;padding:0;display:flex}fieldset button{background:transparent;color:#fff;border:1px solid #fff;border-radius:0}
 fieldset button:first-of-type{border-radius:4px 0 0 4px}fieldset button:last-of-type{border-radius:0 4px 4px 0;border-left:0}
 fieldset [aria-pressed=true]{background:#fff;color:#0a1c2b;font-weight:700}
-#pp #go{background:#ffd24a;color:#0a1c2b;border:0;font-weight:700}#go:disabled{opacity:.6;cursor:wait}
+#go{background:#ffd24a;color:#0a1c2b;border:0;font-weight:700;padding:0 16px}#go:disabled{opacity:.6;cursor:wait}
 :focus-visible{outline:3px solid #ffb300;outline-offset:2px}
+#pr{position:relative;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 16px;font-size:15px;background:var(--bg);border-bottom:1px solid var(--line);overflow:hidden}#pr>i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--g0);transition:width .4s}#pt{flex:1 1 220px}#cd{flex:0 1 300px;flex-wrap:nowrap;gap:8px}#cd input{border:1px solid var(--line)}#cd button{background:var(--ink);color:var(--bg);border:0}
 .warn{max-width:none;background:var(--pale);padding:10px 16px;margin:0}.warn:empty{display:none}
 #map{position:relative;height:min(68vh,760px);min-height:580px;background:var(--sea);overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
@@ -91,10 +92,11 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <div class="in" id="pp"><div class="quick" id="qk"></div>
 <div class="fld"><button type="button" id="f0" aria-haspopup="dialog"></button><span>au</span><button type="button" id="f1" aria-haspopup="dialog"></button>
 <fieldset aria-label="Heures affichées"><button type="button" id="zu" aria-pressed="true">UTC</button><button type="button" id="zl" aria-pressed="false">Locale</button></fieldset>
-<button id="go" form="fo" hidden>Actualiser</button>
+
 <label class="ck" id="dl" hidden><input id="da" type="checkbox"> <span id="dt"></span></label></div></div>
 <div id="bk" hidden></div><div id="pk" role="dialog" aria-modal="true" aria-labelledby="ph" hidden><div class="top"><b id="ph"></b><button type="button" id="px" aria-label="Fermer">✕</button></div>
 <div class="crumb" id="pc"></div><div id="pg"></div><p id="pn"></p><button type="button" id="ok"></button></div></header>
+<div id="pr" hidden><i></i><span id="pt" role="status"></span><button id="go" form="fo" hidden>Actualiser</button><form id="cd" hidden><input id="cc" type="password" autocomplete="current-password" aria-label="Code d'accès au direct" placeholder="Code d'accès"><button>Activer</button></form></div>
 <p class="warn" id="w" role="status"></p>
 <div id="stage"><div id="ld" role="status"><div class="scope" aria-hidden="true"><i></i></div><b id="lt1">Chargement</b><span id="lt2"></span></div><div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. Les listes sous la carte donnent les mêmes informations."></canvas>
 <div class="over" id="pp2" hidden aria-hidden="true"></div><div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
@@ -119,6 +121,8 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <script>
 {
 const FILES=/*FICHIERS*/null;
+// Adresse du relais Cloudflare (dossier relais/) ; vide : direct lancé depuis GitHub seulement
+const RELAIS='';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),fr=n=>String(+(+n).toFixed(1)).replace('.',','),sp=n=>String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),pl=(n,s,q=s+'s')=>sp(n)+' '+(n>1?q:s);
 let off=0,Z='UTC';const iso=t=>new Date((t+off)*1e3).toISOString(),hm=t=>iso(t).slice(11,16),dm=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7);
 const save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},mem=k=>{try{return localStorage.getItem('pv-'+k)||''}catch{return''}};
@@ -250,7 +254,9 @@ function show(keep){sky.clear();$('rb').hidden=!X.bolt;$('zp').hidden=!X.rain;co
  $('sd').hidden=mode!=='h'||!land.length;if(!$('sd').hidden)grid();
  $('sn').hidden=mode!=='d';$('now').innerHTML=(X.now||[]).map(s=>`<li>${esc(s)}</li>`).join('');
  const V=F.filter(f=>f.div).sort((a,z)=>z.end-a.end);$('dv').hidden=!V.length;$('dq').textContent=V.length;$('db').innerHTML=V.slice(0,3).map(f=>`<button type="button" data-n="${F.indexOf(f)}" aria-label="${esc(f.cs)} dérouté à ${esc(f.div)}, voir sur la carte"><b>${esc(f.cs)}</b>→ ${esc(f.div)}<span>${T1-T0>86400?dm(f.end)+' ':''}${hm(f.end)}</span></button>`).join('')+(V.length>3?`<button type="button" data-all>Voir les ${V.length}</button>`:'');
- lists();if(!keep){sel=null;moved=false;t=T0;$('sp').value=String(T1-T0<=43200?120:T1-T0<=90000?240:600)}size();set(play)}
+ if(!keep||!document.querySelector('.det'))lists();if(!keep){t0=T0;sel=null;moved=false;t=mode==='d'&&X.fresh?T1:T0;$('sp').value=String(T1-T0<=43200?120:T1-T0<=90000?240:600)}size();
+ // Direct à l'ouverture : arrêt sur l'instant présent ; « Lecture » rejoue les dernières heures
+ if(mode==='d'&&X.fresh){if(!keep){held||=play;set(false)}else if(!play)seek(t0===T0&&t<T1-1?t:T1)}else{set(play||held);held=false}}
 // Suivre un vol : vue sur sa trajectoire, vitesse × 30, depuis son premier point connu
 let sel=null;const pick=e=>{const x=e.target.closest('[data-n]'),f=x&&F[x.dataset.n];if(!f)return;$('sp').value='30';if(f.nop){sel=null;seek(f.end-2400)}else{sel=f;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of f.q){x0=Math.min(x0,p[1]);x1=Math.max(x1,p[1]);y0=Math.min(y0,p[2]);y1=Math.max(y1,p[2])}
  const m=Math.max(0,(20-x1+x0)/2),n=Math.max(0,(20-y1+y0)/2);cadre(x0-m-2,x1+m+2,y0-n-2,y1+n+2);moved=true;redraw();seek(f.q[0][0])}set(true);$('map').scrollIntoView({block:'start'})};
@@ -277,7 +283,7 @@ function grid(){const D={},hr=Array.from({length:24},()=>[0,0]);for(let d=Math.f
 const co=()=>{const v=$('co').value.trim().toUpperCase();if(!v||v.startsWith('TOUTE'))return'';const k=v.slice(0,3);if(/^[A-Z]{3}$/.test(v)||(v[3]===' '&&L.airlines[k]!==undefined))return k;return Object.keys(L.airlines).find(c=>L.airlines[c].toUpperCase().includes(v))||k};
 const day=n=>Date.parse(n+'T00:00Z')/1e3,p2=n=>String(n).padStart(2,'0');
 // Période : {live: heures} ou {a, z: instants UTC, daily}. L'affichage suit UTC ou l'heure locale.
-let P0={live:3};const ND=()=>L.days.length,LO=()=>day(L.days[0]),HI=()=>day(L.days.at(-1))+86400,clamp=(v,a,z)=>Math.max(a,Math.min(z,v)),tod=t=>(t+off)%86400,lastDay=()=>({a:HI()-86400,z:HI()});
+let held=false,t0=0,P0={live:3};const ND=()=>L.days.length,LO=()=>day(L.days[0]),HI=()=>day(L.days.at(-1))+86400,clamp=(v,a,z)=>Math.max(a,Math.min(z,v)),tod=t=>(t+off)%86400,lastDay=()=>({a:HI()-86400,z:HI()});
 const full=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7)+'/'+iso(t).slice(0,4);
 function panel(){const q=[1,2,3,6,12].map(v=>[v+' h',{live:v},P0.live===v]);if(ND())q.push(['Dernier jour',lastDay(),P0.a===HI()-86400&&P0.z===HI()]);
  $('qk').innerHTML=q.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${x[2]}" class="${x[2]?'on':''}">${x[0]}</button>`).join('');$('qk').onclick=e=>{const b=e.target.closest('button');if(b)period({...q[b.dataset.i][1]})};
@@ -304,21 +310,64 @@ function ask0(i){if(!D0)D0=P0.live?lastDay():{a:clamp(P0.a,LO(),HI()-900),z:clam
 function shut(apply){if(!D0)return;const p=D0,i=side;D0=null;$('bk').hidden=$('pk').hidden=true;for(const k of['f0','f1'])$(k).setAttribute('aria-expanded',false);$('f'+i).focus({preventScroll:true});if(apply)period(p);else panel()}
 function find(v){v=v.trim().toUpperCase();if(!v)return;const c=v.split(' ')[0],A=L.airports;if(A[c])return c;return Object.keys(A).find(i=>A[i][0]===c)||Object.keys(A).find(i=>(A[i][2]+' '+A[i][1]).toUpperCase().includes(v))}
 let job=0;
-async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||!server;
+async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||!(server||(RELAIS&&code));
  if(push)try{location.hash=I}catch{}save('ap',I);if(!quiet)msg('');const card=L.airports[I];if(card)$('ap').value=`${I} ${card[0]} ${card[2]||card[1]}`;
  busy(card?.[2]||card?.[1]||I,mode==='h'?'Chargement des archives':server?'Relevé du trafic en cours, 1 à 2 min':'Chargement du dernier relevé');const mo=n=>me===job&&($('lt2').textContent=`Chargement, ${fr(n/1e6)} Mo`);
+ if(mode==='d'&&RELAIS&&!FILES)try{if(await direct(I,me,card))return}catch(e){if(me!==job)return;console.error(e)}finally{if(me===job)idle()}
+ prog();
  try{let x;if(mode==='h')x=(await get(`p/${card?.[4]}.json`,mo))[I];else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`,mo);
   for(const k of['rain','bolt'])if(x[k]?.z)try{const u=Uint8Array.from(atob(x[k].z),c=>c.charCodeAt());x[k]=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}catch{x[k]=null}
-  if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
+  x.map??=await get(`m/${I}.json`);if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
-  if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();msg(typeof e==='string'?e+' Dernier jour d\'archive affiché.':`Pas de relevé direct pour ${I}. Dernier jour d'archive affiché.`);return await open(0,1)}
+  if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();const y=nope;nope='';msg(`${typeof e==='string'?e:!code&&RELAIS?`Pas encore de relevé direct pour ${I}.`:y||`Pas de relevé direct pour ${I}.`} Dernier jour d'archive affiché.`);await open(0,1);if(RELAIS&&!code&&mode==='h'&&cur===I)lock(y||'Direct protégé par un code.');return}
   X=null;F=[];land=[];g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);$('t').textContent=I+' pas de données';$('at').hidden=true;$('ck').textContent='';$('cn').textContent='';
   msg(typeof e==='string'?e:mode==='h'?'Historique indisponible pour ce terrain. Choisissez-en un dans la liste.':L.direct.length?`Pas de relevé direct pour ${I}. Terrains relevés : ${L.direct.join(', ')}.`:'Aucun relevé direct enregistré.')}
  finally{if(me===job){$('go').disabled=false;idle()}}}
+// --- Direct par le relais : dernier relevé tout de suite, puis positions, puis vols au fur et à mesure
+let code=mem('code')||'',nope='',force=false,running=false,world1=null;const nap=s=>new Promise(r=>setTimeout(r,s*1e3));
+const prog=(txt,part=0)=>{$('pr').hidden=!txt&&$('go').hidden;$('pt').textContent=txt||'';$('pr').firstElementChild.style.width=100*part+'%';$('cd').hidden=true};
+async function relay(path,opt={}){for(let n=0;n<8;n++){const r=await fetch(RELAIS+path,{...opt,headers:code?{'x-code':code}:{}}),j=await r.json().catch(()=>({error:'Réponse illisible du relais'}));if(r.ok)return j;
+ if(r.status===401){code='';save('code','');throw'code'}if(r.status===429&&j.error!=='refus'&&j.wait<=45){await nap(j.wait+.3);continue}throw r.status===429?`Limite d'adsb.lol atteinte, de nouveau possible dans ${Math.ceil(j.wait/60)} min.`:j.error||'Relais indisponible.'}throw'Relais saturé, réessayez dans une minute.'}
+const lock=x=>{prog(x);$('cd').hidden=false};
+const script=u=>window.Direct?0:new Promise((ok,no)=>{const e=document.createElement('script');e.src=u;e.onload=ok;e.onerror=no;document.head.append(e)});
+const ago=t=>{const m=Math.round((Date.now()/1e3-t)/60);return m<1?'à l\'instant':m<60?`il y a ${m} min`:m<1440?`il y a ${Math.round(m/60)} h`:`le ${dm(t)}`};
+async function radar(ap){const hit=radar[ap.icao];if(hit&&Date.now()-hit[0]<3e5)return hit[1];const info=await(await fetch('https://api.rainviewer.com/public/weather-maps.json')).json(),fr1=info.radar.past,z=6,n=2**z*256,res=.025,dx=3/Math.max(.2,Math.cos(ap.lat*Math.PI/180)),x0=ap.lon-dx,y0=ap.lat+3,w=Math.floor(2*dx/res),h=Math.floor(6/res);
+ const px=Array.from({length:w},(_,i)=>Math.floor((x0+(i+.5)*res+180)/360*n)),py=Array.from({length:h},(_,i)=>{const a=(y0-(i+.5)*res)*Math.PI/180;return Math.floor((1-Math.asinh(Math.tan(a))/Math.PI)/2*n)}),i0=px[0]>>8,i1=px[w-1]>>8,j0=py[0]>>8,j1=py[h-1]>>8,out={src:'rainviewer',dt:600,g:[w,h,x0,y0,res,res],f:[],ko:[],since:fr1[0].time,until:fr1.at(-1).time};
+ const lev=(r,g,b,a)=>a<255?0:r>100&&!b?g<=13?6:g<=129?5:g<=183?4:3:b>100&&r>=150?6:b>r&&r<150?g<=71?3:g<=98?2:g<=186?1:0:0;
+ const one=async f=>{const c=new OffscreenCanvas((i1-i0+1)*256,(j1-j0+1)*256),x=c.getContext('2d',{willReadFrequently:true}),jobs=[];for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++)jobs.push(fetch(`${info.host}${f.path}/256/${z}/${(i+2**z)%2**z}/${j}/2/0_0.png`).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(createImageBitmap).then(b=>x.drawImage(b,(i-i0)*256,(j-j0)*256)));
+  try{await Promise.all(jobs)}catch{out.ko.push(f.time);return}const D=x.getImageData(0,0,c.width,c.height).data;let s='',any=false,v0=-1,k=0;for(let j=0;j<h;j++){const row=(py[j]-j0*256)*c.width;for(let i=0;i<w;i++){const p=(row+px[i]-i0*256)*4,v=lev(D[p],D[p+1],D[p+2],D[p+3]);if(v)any=true;if(v===v0&&k<40)k++;else{if(k)s+=v0+String.fromCharCode(48+k);v0=v;k=1}}}s+=v0+String.fromCharCode(48+k);if(any)out.f.push([f.time,s])};
+ const todo=[...fr1].reverse();await Promise.all([0,1,2].map(async()=>{for(let f;f=todo.shift();)await one(f)}));out.f.sort((a,b)=>a[0]-b[0]);radar[ap.icao]=[Date.now(),out];return out}
+// Renvoie false s'il n'y a rien à montrer pour ce terrain par ce chemin
+async function direct(I,me,card){const mine=()=>me===job,old=force;force=false;await script('direct.js');world1??=await get('terrains.json').then(w=>({...Direct.world(w),tz:w.tz}));const ap=world1.by[I];if(!ap||!ap.runways.length)return false;
+ const map=await get(`m/${I}.json`).catch(async()=>card?.[4]!=null?(await get(`p/${card[4]}.json`))[I].map:Promise.reject()),rw=[];for(let i=0;i+1<ap.runways.length;i+=2){const a=ap.runways[i],b=ap.runways[i+1];rw.push([a.ident,a.lat,a.lon,b.ident,b.lat,b.lon])}
+ const dress=d=>({lost:[],div:[],metar:[],taf:[],...d,ap:{icao:I,iata:card?.[0]||'',name:card?.[1]||I,city:card?.[2]||'',lat:ap.lat,lon:ap.lon,rw},map,tz:world1.tz[I]||'',fresh:true});
+ let[last,file]=await Promise.all([relay('/dernier/'+I).catch(()=>null),L.direct.includes(I)?get(`d/${I}.json`).catch(()=>null):null]);if(!mine())return true;if(!Array.isArray(last?.f))last=null;if(file&&(!last||file.t1>last.t1))last=file;
+ const put=(d,keep)=>{X=dress(d);M=map;cur=I;select('',keep);idle()};
+ if(last){put(last);if(Date.now()/1e3-last.t1<7200&&!last.rain)radar(ap).then(r=>{if(mine()&&X.t1===last.t1){X.rain=r;select('',true)}}).catch(()=>{})}
+ const age=last?Date.now()/1e3-last.t1:1e9,say=x=>prog(x.replace(/([^.…])$/,'$1.')+(last?` Relevé affiché : ${ago(last.t1)}.`:''));
+ if(age<300&&!old){prog(`Direct, relevé ${ago(last.t1)}.`,1);return true}
+ if(!code){if(!last){nope='Direct protégé par un code.';return false}say('Direct protégé par un code.');$('cd').hidden=false;return true}
+ running=$('go').disabled=true;try{await refresh(I,ap,last,mine,put)}catch(e){if(!mine())return true;if(e==='code'){say('Code refusé.');$('cd').hidden=false}else say(typeof e==='string'?e:'Actualisation impossible pour le moment.');if(!X?.fresh||cur!==I){nope=e==='code'?'Code refusé.':typeof e==='string'?e:'';return false}}finally{if(mine())running=$('go').disabled=false}return true}
+async function refresh(I,ap,last,mine,put){const now=Math.round(Date.now()/1e3),D=Direct,q=r=>`/zone/${I}?lat=${ap.lat}&lon=${ap.lon}&r=${r}`;prog('Positions du trafic…',.04);let rain=null;const sky=radar(ap).then(r=>rain=r).catch(()=>{});
+ const[z,wx]=await Promise.all([relay(q(60)),relay('/meteo/'+I).catch(()=>({metar:last?.metar||[],taf:last?.taf||[]}))]);if(!mine())return;const acs=D.around(z.ac||[],ap),o=D.sort(acs,ap);
+ // Arrivées déjà connues : gardées 12 h ; les avions vérifiés depuis moins de 3 h ne sont pas redemandés
+ const posed=new Map,add=r=>posed.set(r[1]+'@'+Math.round(r[0]/900),r),done={};for(const r of last?.f||[])if(r[0]>now-43200)add(r);for(const[h,t]of Object.entries(last?.done||{}))if(now-t<10800)done[h]=t;
+ const air=new Map(o.finals.map(a=>[a.hex,D.airborne(a,null,ap,now)]));let seen=0,miss=0,why='';
+ const build=()=>{const hold=[...air].filter(([,v])=>v.holding).map(([h])=>acs.find(a=>a.hex===h)),by={};for(const a of o.finals)(by[a.rwy]??=[]).push(`${a.cs} à ${fr(a.nm)} NM`);
+  return{icao:I,t0:now-43200,t1:now,f:[...posed.values(),...[...air.values()].map(v=>v.row)].sort((a,b)=>a[0]-b[0]),metar:wx.metar,taf:wx.taf,rain,done,missed:miss,why,now:[...Object.entries(by).map(([k,v])=>`En finale piste ${k} : ${v.join(', ')}`),...hold.map(a=>`En attente ou tout juste sorti : ${a.cs}, ${sp(+a.alt_baro||0)} ft, à ${Math.round(a.d)} NM (destination non confirmée)`),`Avions captés à moins de 60 NM : ${o.parked.length} au sol, ${o.climbing.length} au départ, ${o.finals.length} en finale, ${o.inbound.length} autres en vol`]}};
+ put(build());let at0=Date.now();const again=()=>{at0=Date.now();put(build(),true)};sky.then(()=>mine()&&rain&&again());
+ const flying=[...o.finals,...o.inbound.slice(0,15)],near=new Set(acs.map(a=>a.hex));let past=[...o.parked,...o.climbing].filter(a=>!done[a.hex]);
+ if(o.parked.length<10){const far=await relay(q(250));if(!mine())return;past.push(...D.leaving(D.around(far.ac||[],ap),ap,near).filter(a=>!done[a.hex]))}
+ const room=Math.max(0,50-flying.length),list=[...flying,...past.slice(0,room)],n=list.length;miss=Math.max(0,past.length-room);why=miss?'limite de 50 par relevé':'';let stop=null;
+ const work=async()=>{for(let a;!stop&&mine()&&(a=list.shift());){let d;try{d=await relay('/trace/'+a.hex)}catch(e){if(typeof e==='string'&&/adsb\.lol (ne|:)/.test(e)){miss++;why='panne adsb.lol';continue}stop=e;return}
+   if(!mine())return;seen++;if(d){const doc=D.compact(d),x=D.analyze(doc,world1,I);if(flying.includes(a)){const v=D.airborne(a,doc,ap,now);if(a.rwy||v.holding)air.set(a.hex,v)}else done[a.hex]=now;for(const f of x.flights)if(f.arr===I&&!f.inferred&&f.t1>=now-43200&&f.t1<=now-180)add(D.flightRow(f,x.pts,ap,now-43200))}
+   prog(`Vérification des vols : ${seen} sur ${n}${seen<n?`, encore ${Math.max(5,Math.ceil((n-seen)*30/16/5)*5)} s environ`:''}`,.08+.9*seen/n);if(Date.now()-at0>2500)again()}};
+ await Promise.all([work(),work(),work()]);if(!mine())return;if(stop){miss+=n-seen;why='limite de la clé'}again();
+ const{rain:_,...lite}=build();relay('/dernier/'+I,{method:'PUT',body:JSON.stringify(lite)}).catch(()=>{});if(stop)throw stop;prog(`Direct, relevé ${ago(now)}.`,1)}
 function zone(){off=0;Z='UTC';if(loc&&X.tz)try{const f=new Intl.DateTimeFormat('en-US',{timeZone:X.tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}),at=mode==='d'?X.t1:day(L.days.at(-1)),q=Object.fromEntries(f.formatToParts(at*1e3).map(x=>[x.type,+x.value]));off=Math.round((Date.UTC(q.year,q.month-1,q.day,q.hour,q.minute)/1e3-at)/900)*900;Z='loc.'}catch{}
  $('zl').disabled=!X.tz;$('zu').setAttribute('aria-pressed',Z==='UTC');$('zl').setAttribute('aria-pressed',Z!=='UTC')}
-function select(note=''){nL=40;zone();panel();const c=co(),k={},w=note?[note]:[];save('co',$('co').value);X.f.forEach(r=>{const p=r[1].slice(0,3);k[p]=(k[p]||0)+1});
+function select(note='',keep=false){if(!keep)nL=40;zone();panel();const c=co(),k={},w=note?[note]:[];save('co',$('co').value);X.f.forEach(r=>{const p=r[1].slice(0,3);k[p]=(k[p]||0)+1});
  $('cos').innerHTML='<option value="Toutes"></option>'+Object.entries(k).sort((a,z)=>z[1]-a[1]).map(([p,n])=>`<option value="${esc(p)} ${esc(L.airlines[p]||'')}">${pl(n,'arrivée')}</option>`).join('');
  const mine=r=>!c||r[1].startsWith(c);
  if(mode==='h'){const lo=day(L.days[0]),hi=day(L.days.at(-1))+86400;[T0,T1]=[P0.a,P0.z];T0=clamp(T0,lo,hi-900);T1=clamp(T1,T0+900,hi);
@@ -331,11 +380,14 @@ function select(note=''){nL=40;zone();panel();const c=co(),k={},w=note?[note]:[]
   const low=(X.low||[]).filter(x=>x[0]<T1&&x[0]+86400>T0);if(low.length&&!c)w.push(low.slice(0,3).map(x=>`Le ${dm(x[0]-off)} : ${sp(x[1])} arrivées captées contre ${sp(x[2])} d'habitude`).join('. ')+(low.length>3?`, et ${low.length-3} autres jours`:'')+'. Réception incomplète ou trafic réduit.')}
  else{T1=X.t1;T0=Math.max(X.t0,T1-P0.live*3600);F=X.f.filter(mine).map(r=>flight(r,X.t1)).filter(f=>!f.t1||f.t1>=T0);const age=Math.round((Date.now()/1e3-T1)/60);
   if(age>10)w.push(`Relevé enregistré le ${dm(T1)} à ${hm(T1)} ${Z}, pas en temps réel.`);if(X.missed)w.push(`${pl(X.missed,'avion')} non vérifié${X.missed>1?'s':''}${X.why?` (${X.why})`:''} : il manque sans doute des vols.`);if(P0.live*3600>X.t1-X.t0+60)w.push(`Il ne couvre que ${Math.round((X.t1-X.t0)/3600)} h.`)}
- if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(f.q.length<2)f.nop=1,f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);panel();show()}
+ if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(f.q.length<2)f.nop=1,f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);panel();show(keep)}
 const chg=()=>{const i=find($('ap').value)||(mode==='d'&&server&&/^[a-z]{3,4}$/i.test($('ap').value.trim())?$('ap').value.trim().toUpperCase():'');if(!i){msg(`Terrain « ${$('ap').value} » absent de la liste. Essayez un code OACI, IATA ou une ville.`);return}cur=i;open(1)};
 const home=()=>L.airports.EGLL?.[3]?'EGLL':Object.keys(L.airports).sort((a,z)=>L.airports[z][3]-L.airports[a][3])[0];
 let loc=mem('z')==='l';
-$('ap').onfocus=()=>$('ap').select();$('co').onfocus=()=>$('co').select();$('ap').onchange=chg;$('co').onchange=()=>X&&select();$('fo').onsubmit=e=>{e.preventDefault();if(mode==='d'){delete cache[`d/${cur}.json`];open()}};
+$('ap').onfocus=()=>$('ap').select();$('co').onfocus=()=>$('co').select();$('ap').onchange=chg;$('co').onchange=()=>X&&select();$('fo').onsubmit=e=>{e.preventDefault();if(mode==='d'){delete cache[`d/${cur}.json`];force=true;open()}};
+$('cd').onsubmit=e=>{e.preventDefault();code=$('cc').value.trim();save('code',code);$('cc').value='';if(code)period({live:P0.live||3})};
+// Retour sur la page : nouveau relevé si le dernier a plus de 5 min
+addEventListener('visibilitychange',()=>{if(!document.hidden&&RELAIS&&code&&mode==='d'&&!running&&X&&Date.now()/1e3-X.t1>300)open()});
 for(const[i,v]of[['zu',false],['zl',true]])$(i).onclick=()=>{loc=loc===v?!v:v;save('z',loc?'l':'u');if(X)select()};
 $('f0').onclick=()=>ask0(0);$('f1').onclick=()=>ask0(1);$('px').onclick=$('bk').onclick=()=>shut(false);$('ok').onclick=()=>side?shut(true):ask0(1);
 $('pc').onclick=e=>{const b=e.target.closest('button');if(b){step=+b.dataset.k;grille()}};
