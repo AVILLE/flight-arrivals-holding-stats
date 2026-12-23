@@ -42,13 +42,12 @@ def find(flights, positions, tracked, after=0):
         if f[5] - f[4] < 900 or later and (later[2] != f[3] or later[4] - f[5] < 2400):
             continue
         close = dist(*a, *b) < 60 * NM and f[3] != f[2]
-        if close and not later:
-            continue
         sure = bool(later and later[2] == f[3] and later[3] == goal and later[4] - f[5] < DAY / 2)
         # Sans confirmation, un numéro peut simplement desservir une autre ville ce jour-là : on exige
-        # un retour au départ, un terrain voisin, ou un détour passé à moins de 150 NM du but.
+        # un retour au départ ou un détour passé à moins de 150 NM du but.
         near = f[6] and any(dist(lat, lon, *b) < 150 * NM for _, lat, lon, _ in f[6][0])
-        if sure or near or f[3] == f[2] or close:
+        # Terrain à moins de 60 NM du but : souvent une approche perdue de vue, il faut la confirmation.
+        if sure or not close and (near or f[3] == f[2]):
             out[goal].append([*f, sure])
     return out
 
