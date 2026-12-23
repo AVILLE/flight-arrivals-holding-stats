@@ -219,9 +219,9 @@ class History:
             return old
         start = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp())
         # Journée trouée à la source : nouvel essai toutes les 12 h, pendant 5 jours.
-        if old and any(len(x["ko"]) >= 6 for x in old.values()) and time.time() - start < 5 * 86400 \
+        if old and any(x["ko"] for x in old.values()) and time.time() - start < 5 * 86400 \
                 and time.time() - f.stat().st_mtime > 43200:
-            old = {}
+            old = {i: x for i, x in old.items() if not x["ko"]}  # seulement les sources trouées
         todo = [a for a in airports if a.icao not in old]
         if not todo:
             return old

@@ -1,14 +1,17 @@
 """Trajectoires synthétiques : python -m unittest discover tests"""
+import calendar
 import math
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
+from unittest import mock
 
-from prepavol import rain
+from prepavol import ingest, rain
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
+from prepavol.build import thin_days
 from prepavol.diversions import find
 from prepavol.live import current_holds, on_final
 from prepavol.tracks import arrival_path, encode, simplify, thin
@@ -217,6 +220,33 @@ class Pluie(unittest.TestCase):
                   (255, 210, 0, 255), (255, 170, 0, 255), (255, 68, 0, 255), (193, 0, 0, 255), (255, 255, 255, 255)]
         got = rain.blue_levels(rain.np.array([colors], dtype=rain.np.int32))[0].tolist()
         self.assertEqual(got, [0, 0, 1, 2, 3, 3, 4, 5, 6, 6])
+
+
+class Secours(unittest.TestCase):
+    def parts(self, sizes):
+        class R:
+            def __init__(self, n): self.headers = {"Content-Length": n}
+            def close(self): pass
+
+        def fake(url):
+            pod = "prod" if "prod-0" in url else "staging"
+            if url.endswith(".aa"):
+                return sizes.get(pod) and R(sizes[pod])
+        with mock.patch.object(ingest, "_open", fake):
+            got = ingest.find_parts(date(2026, 12, 18))
+        return got and ("prod" if "prod-0" in got[0] else "staging")
+
+    def test_choix_de_l_archive(self):
+        self.assertEqual(self.parts({"prod": 350, "staging": 360}), "prod")
+        self.assertEqual(self.parts({"prod": 200, "staging": 360}), "staging")
+        self.assertEqual(self.parts({"staging": 360}), "staging")
+        self.assertIsNone(self.parts({}))
+
+    def test_journee_maigre(self):
+        days = [date(2026, 12, d) for d in range(1, 6)]
+        t0 = calendar.timegm(days[0].timetuple())
+        rows = [[t0 + k * 86400 + i * 60] for k, n in enumerate((100, 98, 40, 102, 100)) for i in range(n)]
+        self.assertEqual(thin_days(rows, days), [[t0 + 2 * 86400, 40, 99]])
 
 
 class Meteo(unittest.TestCase):

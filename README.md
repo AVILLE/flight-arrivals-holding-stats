@@ -49,6 +49,17 @@ Jusqu'à 51 requêtes adsb.lol par relevé, sur 500 par jour et par adresse IP s
 | Fond de carte | [Natural Earth](https://www.naturalearthdata.com) 1:10M, intégré | gratuit, domaine public |
 | Compagnies, lignes habituelles | [Virtual Radar Server](https://github.com/vradarserver/standing-data) | gratuit |
 
+## Données manquantes
+
+| Manque | Ce qui se passe |
+|---|---|
+| Archive de vols absente ou bien plus petite que sa copie | l'autre copie d'adsb.lol est utilisée |
+| Aucune copie publiée | journée signalée sur la page, nouvel essai au passage suivant |
+| Terrain sous 60 % de ses arrivées habituelles | signalé sur la page, sans correction possible |
+| Trou de l'archive radar | satellite à la place, radar redemandé à chaque passage (au plus toutes les 12 h) pendant 5 jours |
+| METAR ou TAF en panne | « Non disponible », nouvel essai au passage suivant ; pas d'autre source |
+| Direct sans relevé, en panne ou quota atteint | dernier jour d'archive affiché |
+
 ## Méthode et limites
 
 - **Piste** : alignement de la finale et du roulage sur l'axe réel. « Probable » si la trajectoire s'arrête au-dessus de 600 ft.

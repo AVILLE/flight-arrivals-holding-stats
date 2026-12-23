@@ -294,6 +294,9 @@ function select(note=''){nH=8;nL=40;zone();panel();const c=co(),k={},w=note?[not
   F=X.f.filter(r=>inside(r[0])&&mine(r)).map(r=>flight(r)).concat((X.div||[]).filter(r=>inside(r[0])&&mine(r)).map(diverted));
   const lost=!c||c===L.company?X.lost.filter(x=>inside(x[1])).length:0,seen=F.filter(f=>f.t1&&f.cs.startsWith(L.company)).length;
   if(lost>2&&lost>seen*.05)w.push(`${pl(lost,'vol')} ${L.airlines[L.company]||L.company} vers ${cur} disparus des récepteurs avant l'arrivée, contre ${sp(seen)} captés : ${lost>seen?'couverture insuffisante sur ce terrain, l\'absence d\'attente ne prouve rien.':'couverture incomplète.'}`)}
+  const miss=[];for(let d=day(L.days[0]);d<hi;d+=86400)if(d<T1&&d+86400>T0&&!L.days.includes(new Date(d*1e3).toISOString().slice(0,10)))miss.push(d);
+  if(miss.length)w.push(`Archive de vols non publiée pour le ${miss.map(d=>dm(d-off)).join(', ')}.`);
+  const low=(X.low||[]).filter(x=>x[0]<T1&&x[0]+86400>T0);if(low.length&&!c)w.push(low.slice(0,3).map(x=>`Le ${dm(x[0]-off)} : ${sp(x[1])} arrivées captées contre ${sp(x[2])} d'habitude`).join('. ')+(low.length>3?`, et ${low.length-3} autres jours`:'')+'. Réception incomplète ou trafic réduit.')}
  else{T1=X.t1;T0=Math.max(X.t0,T1-P0.live*3600);F=X.f.filter(mine).map(r=>flight(r,X.t1)).filter(f=>!f.t1||f.t1>=T0);const age=Math.round((Date.now()/1e3-T1)/60);
   if(age>10)w.push(`Relevé enregistré le ${dm(T1)} à ${hm(T1)} ${Z}, pas en temps réel.`);if(P0.live*3600>X.t1-X.t0+60)w.push(`Il ne couvre que ${Math.round((X.t1-X.t0)/3600)} h.`)}
  if(c&&!k[c])w.push(`Aucune arrivée ${c} captée à ${cur}.`);F=F.filter(f=>f.q.length>1||f.div);F.forEach(f=>{if(f.q.length<2)f.nop=1,f.q=[[f.end,999,999,0],[f.end,999,999,0]]});msg(w.join(' '));land=F.filter(f=>f.t1);panel();show()}

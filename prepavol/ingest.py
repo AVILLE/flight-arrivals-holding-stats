@@ -88,27 +88,32 @@ class PartStream(io.RawIOBase):
 
 
 def find_parts(day: date):
-    """URLs de l'archive du jour : production d'abord, puis préproduction."""
+    """URLs de l'archive du jour. La copie de production, sauf si elle manque ou si l'autre pèse au
+    moins 10 % de plus : l'exploitant conseille d'ignorer une copie nettement plus petite."""
+    found = []
     for pod in ("prod-0", "staging-0"):
         tag = f"v{day:%Y.%m.%d}-planes-readsb-{pod}"
         # Autour du 1er janvier, un jour peut être rangé dans le dépôt voisin.
         for y in (day.year, day.year + 1):
-            def exists(ext):
-                r = _open(BASE.format(y=y, tag=tag, ext=ext))
+            urls, size = [], 0
+            for ext in [""] + [".a" + c for c in "abcdefgh"]:
+                url = BASE.format(y=y, tag=tag, ext=ext)
+                r = _open(url)
                 if r:
+                    size += int(r.headers["Content-Length"])
                     r.close()
-                return bool(r)
-
-            if exists(".aa"):
-                exts = [".aa"]
-                while exists(nxt := ".a" + chr(ord(exts[-1][-1]) + 1)):
-                    exts.append(nxt)
-            elif exists(""):
-                exts = [""]
-            else:
-                continue
-            return [BASE.format(y=y, tag=tag, ext=e) for e in exts]
-    return None
+                    urls.append(url)
+                    if not ext:
+                        break
+                elif ext:
+                    break
+            if urls:
+                found.append((size, urls))
+                break
+    if not found:
+        return None
+    best = max(found, key=lambda x: x[0])
+    return best[1] if best[0] > 1.1 * found[0][0] else found[0][1]
 
 
 def compact(raw: bytes, pattern: re.Pattern):

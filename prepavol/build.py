@@ -13,6 +13,7 @@ import urllib.request
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from statistics import median
 
 from . import diversions, rain, routes
 from .airports import AirportIndex
@@ -40,6 +41,19 @@ def airport_card(ap):
     return {"icao": ap.icao, "iata": ap.iata, "name": ap.name, "city": ap.city.split(" (")[0], "lat": ap.lat, "lon": ap.lon,
             "rw": [[a.ident, round(a.lat, 5), round(a.lon, 5), b.ident, round(b.lat, 5), round(b.lon, 5)]
                    for a, b in zip(ap.runways[::2], ap.runways[1::2])]}
+
+
+def thin_days(rows, days):
+    """Journées où un terrain compte moins de 60 % de ses arrivées habituelles : [[début du jour, captées, habituelles]]."""
+    count = Counter(r[0] // 86400 for r in rows)
+    out = []
+    for d in sorted(days):
+        k = int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()) // 86400
+        others = [count[int(datetime(x.year, x.month, x.day, tzinfo=timezone.utc).timestamp()) // 86400] for x in days if x != d]
+        usual = median(others) if len(others) >= 3 else 0
+        if usual >= 20 and count[k] < 0.6 * usual:
+            out.append([k * 86400, count[k], round(usual)])
+    return out
 
 
 def timezones(ref: Path):
@@ -121,7 +135,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
         cards[icao] = [ap.iata, ap.name, ap.city.split(" (")[0], len(rows[icao])]
         seen.update(r[1][:3] for r in rows[icao])
         one = {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
-               "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""),
+               "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""), "low": thin_days(rows[icao], days),
                "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
         if wet := rain.merge([f.get(icao) for f in falls]):
             one["rain"] = wet
