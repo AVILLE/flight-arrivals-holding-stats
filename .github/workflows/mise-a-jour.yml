@@ -1,5 +1,5 @@
 # Une fois par jour, car adsb.lol ne publie qu'une archive par jour, vers 03:30 UTC : lit la veille,
-# reconstruit la page et la dépose sur la branche « site ».
+# reconstruit la page et la publie sur GitHub Pages (Settings > Pages > Source : GitHub Actions).
 # Premier passage : 15 archives à lire, compter 1 h 30 à 3 h. Ensuite une dizaine de minutes par jour.
 name: Mise à jour
 on:
@@ -7,7 +7,9 @@ on:
     - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 concurrency: mise-a-jour
 jobs:
   construire:
@@ -31,10 +33,15 @@ jobs:
         with:
           path: data
           key: donnees-v2-${{ github.run_id }}
-      - name: Déposer la page sur la branche site
-        run: |
-          cd site
-          git init -q -b site
-          git add -A
-          git -c user.name=prepa-vol -c user.email=actions@users.noreply.github.com commit -qm "Données du $(date -u +%F)"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publier:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

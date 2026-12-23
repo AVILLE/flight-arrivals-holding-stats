@@ -1,4 +1,4 @@
-# Prépa vol
+# Flight arrivals & holding statistics (Prépa vol)
 
 Carte animée des arrivées sur un terrain, toutes compagnies ou une seule. Par défaut, les 3 dernières heures ; sinon, n'importe quelle période des 14 derniers jours sur 142 terrains, en heure UTC ou locale.
 
@@ -24,9 +24,9 @@ Première construction : 15 archives de 3,5 Go lues en flux, environ 4 min chacu
 
 Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste relance le traitement des archives.
 
-## Automatisation GitHub (une fois sur `main`)
+## Automatisation GitHub
 
-- **Mise à jour** : chaque jour, dépose la page sur la branche `site`. Inutile d'augmenter la fréquence, adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
+- **Mise à jour** : chaque jour, reconstruit la page et la publie sur GitHub Pages (à activer une fois : Settings > Pages > Source : GitHub Actions). Inutile d'augmenter la fréquence, adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
 - **Direct** : Actions > Direct > Run workflow. Aperçu dans le résumé, carte jointe en bas de page.
 
 ## Quota du direct
