@@ -45,7 +45,7 @@ h1{font-size:23px;line-height:1.2;margin:0;display:flex;justify-content:space-be
 #as{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;font-size:13px;text-align:center}#as b{display:block;border-radius:3px;font-size:18px;line-height:1.55}
 #ae{position:relative;height:28px;font-size:13px;color:var(--soft);margin:7px 0 4px;line-height:1.3}#ae span{position:absolute;top:9px;transform:translateX(-50%)}#ae span:nth-child(2){transform:none}#ae i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--h0),var(--h1),var(--h2),var(--h3));margin-bottom:2px}
 #ac{border-top:1px solid var(--line);padding-top:6px;font-size:13px}#ac p{margin:0;color:var(--soft)}#ac b{font-size:21px;line-height:1.2;margin-right:8px}#cv{display:block;width:100%;height:34px;margin:3px 0;overflow:visible}
-#clock{left:12px;bottom:12px;font-size:14px}#clock b{display:block;font-size:27px;line-height:1.1;font-variant-numeric:tabular-nums}
+#pp2{left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;font-weight:700;padding:12px 22px}#clock{left:12px;bottom:12px;font-size:14px}#clock b{display:block;font-size:27px;line-height:1.1;font-variant-numeric:tabular-nums}
 .zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px;justify-items:end}#zp{font-size:14px;padding:0 9px}#zp[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #rl{right:12px;bottom:12px;font-size:13px;padding:6px 10px;line-height:1.3;max-width:200px}#rc{display:flex;margin-top:3px}#rc i{font-style:normal;width:27px;text-align:left;border-top:7px solid var(--c)}
 #bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 0 6px}
@@ -90,7 +90,7 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <div class="crumb" id="pc"></div><div id="pg"></div><p id="pn"></p><button type="button" id="ok"></button></div></header>
 <p class="warn" id="w" role="status"></p>
 <div id="stage"><div id="map"><canvas id="c" role="img" aria-label="Carte animée des arrivées. Les listes sous la carte donnent les mêmes informations."></canvas>
-<div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
+<div class="over" id="pp2" hidden aria-hidden="true"></div><div class="over" id="clock"><b id="ck"></b><span id="cn"></span></div>
 <div class="zoom"><button id="zi" aria-label="Zoomer">+</button><button id="zo" aria-label="Dézoomer">−</button><button id="zr" aria-label="Recentrer sur les arrivées">⌖</button><button id="zp" aria-pressed="true" hidden>Pluie</button></div>
 <div class="over" id="rl" hidden><span id="rs"></span><div id="rc"></div></div></div>
 <div class="left"><div class="over" id="ti"><h1 id="t">Chargement</h1><p id="st"></p></div>
@@ -108,7 +108,7 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <section id="sg"><h2>Remises de gaz</h2><div id="ga"></div></section>
 <section><h2>Arrivées captées</h2><p class="note">« 40 NM » : minutes entre l'entrée dans les 40 NM et l'atterrissage.</p><div class="scroll"><table><thead><tr><th>Posé</th><th>Vol</th><th>Type</th><th>De</th><th>Piste</th><th>40 NM</th><th>Attente</th></tr></thead><tbody id="l"></tbody></table></div><button class="more" id="ml">Afficher plus d'arrivées</button></section>
 <footer><p>Aide à la préparation sans valeur réglementaire : ne remplace ni le dossier de vol, ni les NOTAM, ni l'ATIS. Des vols échappent aux récepteurs : une absence d'attente ne prouve rien. Fond de carte schématique, impropre à la navigation.</p>
-<p>Trajectoires <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Fond <a href="https://www.naturalearthdata.com">Natural Earth</a>. Météo <a href="https://aviationweather.gov">Aviation Weather Center</a>. Pluie : <a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a> par satellite, maille de 10 km, 30 min, environ 5 h de retard ; <a href="https://www.rainviewer.com">Weather data by RainViewer</a> pour le direct. Ce n'est pas un radar de bord : ne pas s'en servir pour l'évitement. Pistes <a href="https://ourairports.com">OurAirports</a>. Compagnies et lignes <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>.</p><p id="b"></p></footer></main>
+<p>Trajectoires <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>). Fond <a href="https://www.naturalearthdata.com">Natural Earth</a>. Météo <a href="https://aviationweather.gov">Aviation Weather Center</a>. Radar en archive : <a href="https://eumetnet.github.io/openradardata-documentation/">EUMETNET OPERA</a> (CC BY 4.0) en Europe, <a href="https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/">NEXRAD par l'Iowa State University</a> aux États-Unis, une image toutes les 20 min, réflectivité maximale. Ailleurs, pluie estimée par satellite <a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a>, maille de 10 km, 30 min. En direct : <a href="https://www.rainviewer.com">Weather data by RainViewer</a>. Ce n'est pas un radar de bord : ne pas s'en servir pour l'évitement. Pistes <a href="https://ourairports.com">OurAirports</a>. Compagnies et lignes <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>.</p><p id="b"></p></footer></main>
 <script>
 {
 const FILES=/*FICHIERS*/null;
@@ -165,9 +165,10 @@ function chip(txt,col,s,boxes,force,fill,o=13){g.font=`${force?W<760?'700 13':'7
  g.fillStyle=fill||C.chip;g.beginPath();g.roundRect(r[0],r[1],w,h,4);g.fill();g.fillStyle=col;g.textAlign='left';g.textBaseline='middle';g.fillText(txt,r[0]+6,r[1]+h/2+1)}
 // --- Pluie : image la plus proche avant t, dessinée sous les avions
 let wet=mem('pl')!=='0',img=null,imgT=-1;
-function rainAt(){const R=X.rain;if(!R)return;const k=Math.floor(t/R.dt)*R.dt,f=upto(R.f,t),live=R.src==='rainviewer';
- const none=R.ko.some(x=>t>=x&&t<x+R.dt)||(live&&t<R.since),is=!none&&f&&t-f[0]<R.dt+(live?300:0)?f:null,s=live?'Radar RainViewer':'Pluie satellite NASA',m=none?(live?'Radar : 2 dernières heures':'Pluie non disponible'):s;if($('rs').textContent!==m)$('rs').textContent=m;
- if(!is)return;if(imgT!==is[0]){imgT=is[0];const[w,h]=R.g;img=document.createElement('canvas');img.width=w;img.height=h;const c=img.getContext('2d'),D=c.createImageData(w,h),L=[0,1,2,3,4,5,6].map(i=>i?rgb(C['p'+i]):0);let p=0;for(let i=0;i<is[1].length;i+=2){const v=+is[1][i];for(let n=is[1].charCodeAt(i+1)-48;n--;p++)if(v){D.data.set(L[v],p*4);const X0=p%w,Y0=p/w|0,q=Math.min(X0,Y0,w-1-X0,h-1-Y0)/w*12;D.data[p*4+3]=(v<2?120:165)*Math.min(1,q)}}c.putImageData(D,0,0)}
+function rainAt(R=X.rain){if(!R)return;const k=Math.floor(t/R.dt)*R.dt,f=upto(R.f,t),live=R.src==='rainviewer',sat=R.src==='imerg';
+ const none=R.ko.some(x=>t>=x&&t<x+R.dt)||(live&&t<R.since),is=!none&&f&&t-f[0]<R.dt+(live?300:0)?f:null,s={rainviewer:'Radar RainViewer',opera:'Radar OPERA',nexrad:'Radar NEXRAD'}[R.src]||'Pluie satellite NASA',m=none?(live?'Radar : 2 dernières heures':sat?'Pluie non disponible':'Radar non disponible'):s;if($('rs').textContent!==m)$('rs').textContent=m;if(none&&R.alt)return rainAt(R.alt);
+ if($('rc').dataset.s!==R.src){$('rc').dataset.s=R.src;$('rc').innerHTML=(sat?['0,5','2','5','10','20','40']:[18,28,34,39,44,49]).map((v,i)=>`<i style="--c:var(--p${i+1})">${v}</i>`).join('')+`<span>\u00a0${sat?'mm/h':'dBZ'}</span>`}
+ if(!is)return;if(imgT!==R.src+is[0]){imgT=R.src+is[0];const[w,h]=R.g;img=document.createElement('canvas');img.width=w;img.height=h;const c=img.getContext('2d'),D=c.createImageData(w,h),L=[0,1,2,3,4,5,6].map(i=>i?rgb(C['p'+i]):0);let p=0;for(let i=0;i<is[1].length;i+=2){const v=+is[1][i];for(let n=is[1].charCodeAt(i+1)-48;n--;p++)if(v){D.data.set(L[v],p*4);const X0=p%w,Y0=p/w|0,q=Math.min(X0,Y0,w-1-X0,h-1-Y0)/w*12;D.data[p*4+3]=(v<2?120:165)*Math.min(1,q)}}c.putImageData(D,0,0)}
  const[w,h,x,y,dx,dy]=R.g,a=S(...NMx(y,x)),kx=60*Math.cos(X.ap.lat*Math.PI/180)*view.z;g.imageSmoothingEnabled=!0;g.drawImage(img,a[0],a[1],w*dx*kx,h*dy*60*view.z)}
 // Attente hors de la vue : étiquette au bord, avec une pointe dans sa direction
 function edge(txt,s,c,boxes){const cx=W/2,cy=H/2,k=Math.min((W/2-16)/Math.abs(s[0]-cx||1),(H/2-16)/Math.abs(s[1]-cy||1)),y=cy+(s[1]-cy)*k,a=Math.atan2(s[1]-cy,s[0]-cx);let x=cx+(s[0]-cx)*k;for(const r of panels)if(x>r[0]-12&&x<r[2]+12&&y>r[1]-12&&y<r[3]+12)x=r[0]>W/2?r[0]-14:r[2]+14;
@@ -211,7 +212,7 @@ function holdNow(){if(!cum.length)return;const v=sum30(t),b=t-T0>=600?sum30(t-60
  $('cu').textContent=Math.round(v)+' min';$('cs').textContent=v<1?'':`≈ ${fr(v/30)} avion${v>=60?'s':''}, ${v>b*1.1+2?'en hausse':v<b*.9-2?'en baisse':'stable'}`}
 // --- Synthèse sous la carte
 const msg=s=>$('w').textContent=s;
-function show(keep){imgT=-1;$('zp').hidden=!X.rain;$('rl').hidden=!X.rain||!wet;$('zp').setAttribute('aria-pressed',wet);const cnt={};land.forEach(f=>{if(f.rwy)cnt[f.rwy]=(cnt[f.rwy]||0)+1});F.forEach(f=>{if(!f.t1&&!f.div&&f.rwy)cnt[f.rwy]??=0});
+function show(keep){imgT=-1;$('zp').hidden=!X.rain;const sat=X.rain?.src==='imerg';$('zp').textContent=sat?'Pluie':'Radar';$('rl').hidden=!X.rain||!wet;$('zp').setAttribute('aria-pressed',wet);const cnt={};land.forEach(f=>{if(f.rwy)cnt[f.rwy]=(cnt[f.rwy]||0)+1});F.forEach(f=>{if(!f.t1&&!f.div&&f.rwy)cnt[f.rwy]??=0});
  const rw=Object.keys(cnt).sort((a,z)=>cnt[z]-cnt[a]),hd=r=>+r.slice(0,2)*10,same=(a,z)=>Math.abs((hd(a)-hd(z)+540)%360-180)<40;G=r=>r&&rw[0]&&!same(r,rw[0])?1:0;
  const known=land.filter(f=>f.rwy).length,HF=F.filter(f=>f.holds.length),I=X.ap.icao;
  $('t').innerHTML=`${esc(I)} <span>${land.length?pl(land.length,'vol'):'aucun vol capté'}</span>`;
@@ -309,11 +310,14 @@ $('pk').onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();shut(false);retur
 $('da').onchange=()=>period({...P0,daily:$('da').checked});
 
 $('db').onclick=e=>e.target.closest('[data-all]')?$('sv').scrollIntoView({block:'start'}):pick(e);$('h').onclick=$('v').onclick=$('ga').onclick=$('l').onclick=pick;$('mh2').onclick=()=>{nH+=20;lists()};$('ml').onclick=()=>{nL+=200;lists()};
-$('play').onclick=()=>set(!play);$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zr').onclick=()=>{if(!moved)wide=!wide;moved=false;$('zr').title=$('zr').ariaLabel=wide?'Cadrer sur l\'approche':'Cadrer sur toutes les attentes';fit();redraw()};$('zp').onclick=()=>{wet=!wet;save('pl',wet?'1':'0');$('zp').setAttribute('aria-pressed',wet);$('rl').hidden=!wet;size()};$('rc').innerHTML=['0,5','2','5','10','20','40'].map((v,i)=>`<i style="--c:var(--p${i+1})">${v}</i>`).join('')+'<span>\u00a0mm/h</span>';$('r').oninput=()=>{const v=+$('r').value;set(false);seek(T0+v)};
+$('play').onclick=()=>set(!play);$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zr').onclick=()=>{if(!moved)wide=!wide;moved=false;$('zr').title=$('zr').ariaLabel=wide?'Cadrer sur l\'approche':'Cadrer sur toutes les attentes';fit();redraw()};$('zp').onclick=()=>{wet=!wet;save('pl',wet?'1':'0');$('zp').setAttribute('aria-pressed',wet);$('rl').hidden=!wet;size()};$('r').oninput=()=>{const v=+$('r').value;set(false);seek(T0+v)};
 $('sp').innerHTML=[30,60,120,240,600,1800].map(v=>`<option value="${v}">Vitesse × ${v}</option>`).join('');
 addEventListener('keydown',e=>{if(D0||e.target.closest('button,select,input'))return;const k={' ':()=>set(!play),ArrowRight:()=>{set(false);seek(t+30)},ArrowLeft:()=>{set(false);seek(t-30)}}[e.key];if(k){e.preventDefault();k()}});
-const P=new Map;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY])};cv.onpointerup=cv.onpointercancel=e=>P.delete(e.pointerId);
-cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];if(P.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;moved=true;redraw(1)}else{const k=[...P].find(([i])=>i!==e.pointerId)[1],D=p=>Math.hypot(p[0]-k[0],p[1]-k[1]);zoom(D(n)/Math.max(1,D(o)),(n[0]+k[0])/2,(n[1]+k[1])/2)}P.set(e.pointerId,n)};
+const P=new Map;let tap=null;cv.onpointerdown=e=>{tap=P.size?null:[e.offsetX,e.offsetY,performance.now()];cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.offsetX,e.offsetY])};cv.onpointercancel=e=>{P.delete(e.pointerId);tap=null};
+// Toucher la carte : pause ou lecture. Un glissement ou un zoom à deux doigts ne compte pas.
+cv.onpointerup=e=>{P.delete(e.pointerId);if(tap&&e.button===0&&X&&performance.now()-tap[2]<500&&Math.hypot(e.offsetX-tap[0],e.offsetY-tap[1])<8){set(!play);sign()}tap=null};
+let st=0;function sign(){const e=$('pp2');e.textContent=play?'Lecture':'Pause';e.hidden=false;clearTimeout(st);st=setTimeout(()=>e.hidden=true,700)}
+cv.onpointermove=e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.offsetX,e.offsetY];if(P.size===1&&tap&&Math.hypot(n[0]-tap[0],n[1]-tap[1])<8)return;if(P.size>1)tap=null;if(P.size===1){view.x-=(n[0]-o[0])/view.z;view.y-=(n[1]-o[1])/view.z;moved=true;redraw(1)}else{const k=[...P].find(([i])=>i!==e.pointerId)[1],D=p=>Math.hypot(p[0]-k[0],p[1]-k[1]);zoom(D(n)/Math.max(1,D(o)),(n[0]+k[0])/2,(n[1]+k[1])/2)}P.set(e.pointerId,n)};
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
 const theme=()=>{colors();if(X)show(1);else redraw()};matchMedia('(prefers-color-scheme:dark)').onchange=theme;new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 const ro=new ResizeObserver(()=>size());

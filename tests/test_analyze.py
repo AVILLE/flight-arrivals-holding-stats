@@ -203,6 +203,14 @@ class Pluie(unittest.TestCase):
         flat = [int(txt[i]) for i in range(0, len(txt), 2) for _ in range(ord(txt[i + 1]) - 48)]
         self.assertEqual(flat, a.ravel().tolist())
 
+    def test_projection_opera(self):
+        # Coins donnés dans les fichiers du composite européen.
+        for lat, lon, x, y in ((31.7462153182675, -10.4345768386404, 0, -4400000),
+                               (67.6210371071631, 57.8119647501499, 3800000, 0)):
+            got = rain.laea(rain.np.float64(lat), rain.np.float64(lon))
+            self.assertAlmostEqual(got[0], x, delta=5)
+            self.assertAlmostEqual(got[1], y, delta=5)
+
     def test_palette_radar(self):
         # Du plus faible au plus fort : beige, bleu clair, bleu nuit, jaune, orange, rouge, blanc.
         colors = [(142, 133, 111, 94), (136, 221, 238, 255), (0, 163, 224, 255), (0, 85, 136, 255), (0, 71, 104, 255),

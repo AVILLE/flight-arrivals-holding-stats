@@ -112,7 +112,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     wanted = [i for i in tracked() if rows.get(i) or lost.get(i)]
     wx.prepare(wanted, days)
     wx.prepare_series(wanted, days)
-    sky = rain.History(data / "pluie-3", offline)
+    sky = rain.History(data / "pluie-4", offline)
     falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
     names, seen, cards = airline_names(ref), Counter(), {}
     blobs = {}

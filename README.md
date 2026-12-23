@@ -8,7 +8,7 @@ Aide à la préparation sans valeur réglementaire : ne remplace ni dossier de v
 
 ## Utilisation
 
-Python 3.12 ou plus. `pip install numpy pillow` ajoute le calque de pluie ; le reste n'a aucune dépendance.
+Python 3.12 ou plus. `pip install numpy pillow h5py` ajoute le calque radar ; le reste n'a aucune dépendance.
 
 ```
 python -m prepavol                        # construit l'historique (14 jours) dans site/
@@ -41,8 +41,10 @@ Jusqu'à 51 requêtes adsb.lol par relevé, sur 500 par jour et par adresse IP s
 | Direct | [API adsb.lol](https://api.adsb.lol/docs) | gratuit avec quota, ODbL 1.0 |
 | METAR, TAF | [Aviation Weather Center](https://aviationweather.gov/data/api/) (NOAA) | gratuit, sans clé, un mois environ |
 | Pistes | [OurAirports](https://ourairports.com/data/) | gratuit, domaine public |
-| Pluie, archives | [NASA IMERG](https://gpm.nasa.gov/data/imerg) via GIBS, satellite, 10 km, 30 min | gratuit |
-| Pluie, direct | [RainViewer](https://www.rainviewer.com/api.html), radars au sol, 2 h | gratuit, usage personnel, mention obligatoire |
+| Radar, archives Europe | [EUMETNET OPERA](https://eumetnet.github.io/openradardata-documentation/) | gratuit, CC BY 4.0 |
+| Radar, archives États-Unis | [NEXRAD, Iowa State University](https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/) | gratuit |
+| Pluie, archives ailleurs | [NASA IMERG](https://gpm.nasa.gov/data/imerg) via GIBS, satellite, 10 km, 30 min | gratuit |
+| Radar, direct | [RainViewer](https://www.rainviewer.com/api.html), radars au sol, 2 h | gratuit, usage personnel, mention obligatoire |
 | Fuseaux horaires | [OpenFlights](https://openflights.org/data) | gratuit, ODbL |
 | Fond de carte | [Natural Earth](https://www.naturalearthdata.com) 1:10M, intégré | gratuit, domaine public |
 | Compagnies, lignes habituelles | [Virtual Radar Server](https://github.com/vradarserver/standing-data) | gratuit |
@@ -53,7 +55,7 @@ Jusqu'à 51 requêtes adsb.lol par relevé, sur 500 par jour et par adresse IP s
 - **Attente** : au moins 340° de virage cumulé dans le même sens en moins de 13 min, avec retour près du point de départ, au-dessus de 2 500 ft sol. Durée à une ou deux minutes près. Une orbite isolée demandée par le contrôle compte comme un tour.
 - **Déroutement** : l'ADS-B ne transmet pas le plan de vol. La destination prévue est celle du même indicatif, au même départ, sur au moins 3 autres vols dont 75 % vers le même terrain. « Confirmé » si l'avion rejoint ce terrain dans les 12 h. Sinon, il faut un retour au départ, un terrain voisin d'où l'avion repart, ou un détour passé à moins de 150 NM du but. Les vols peu fréquents, les indicatifs variables et le direct échappent à cette détection.
 - **Cumul sur 30 min** : minutes d'attente de tous les avions réunis. Résorbé : retombé sous 10 % du pic.
-- **Pluie** : ce n'est pas un radar de bord, ne pas s'en servir pour l'évitement. IMERG arrive avec environ 5 h de retard ; seuils radar convertis approximativement en mm/h.
+- **Radar** : ce n'est pas un radar de bord, ne pas s'en servir pour l'évitement. Réflectivité maximale, cases de 3,6 NM, une image toutes les 20 min. Le satellite prend le relais quand l'archive radar a un trou. IMERG arrive avec environ 5 h de retard ; seuils radar convertis approximativement en mm/h.
 - **Couverture** : les récepteurs bénévoles voient mal le Maghreb, l'Afrique, une partie du Moyen-Orient et de l'Asie. Les vols Air France disparus avant l'arrivée sont signalés, d'après la ligne habituelle de l'indicatif, parfois périmée : leur nombre est indicatif.
 - **Direct** : les atterrissages sont un échantillon, les avions garés transpondeur coupé manquent. La destination d'un avion en attente n'est pas connue.
 - **TAF** : relevés toutes les 2 h ; un amendement remplacé entre deux relevés peut manquer.

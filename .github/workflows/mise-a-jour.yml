@@ -23,7 +23,7 @@ jobs:
           path: data
           key: donnees-v2-${{ github.run_id }}
           restore-keys: donnees-v2-
-      - run: pip install -q numpy pillow
+      - run: pip install -q numpy pillow h5py
       - run: python -m unittest discover tests
       - run: python -m prepavol --jours 14
       - uses: actions/cache/save@v4
