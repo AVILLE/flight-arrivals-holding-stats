@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-from prepavol import ingest, lightning, rain
+from prepavol import ingest, lightning, live, rain
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
@@ -109,6 +109,14 @@ class Direct(unittest.TestCase):
         self.assertEqual(on_final(self.ac(lat=0.0034), airport())[0], "09L")
         for k in ({"rate": 1500}, {"track": 270}, {"alt_baro": 9000}, {"lat": 0.05}, {"alt_baro": "ground"}):
             self.assertIsNone(on_final(self.ac(**k), airport()), k)
+
+    def test_debit(self):
+        live.quota.clear()
+        self.assertAlmostEqual(live.pause({"Retry-After": "12"}), 12.5, delta=0.6)
+        for h in ({"Retry-After": "3600"}, {}, {"Retry-After": "demain"}):  # quota du jour, ou réponse floue
+            self.assertIsNone(live.pause(h))
+        live.quota["fin"] = 0  # temps d'attente épuisé
+        self.assertIsNone(live.pause({"Retry-After": "12"}))
 
     def test_attente_en_cours(self):
         pts = fly([(120, 0, 0)] + LAP * 2)

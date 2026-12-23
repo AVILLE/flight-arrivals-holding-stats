@@ -19,6 +19,7 @@ les réserve aux visiteurs et demande aux programmes de passer par l'API.
 import argparse
 import json
 import os
+import random
 import re
 import tempfile
 import time
@@ -56,11 +57,23 @@ class BadKey(Exception):
 quota = {}  # dernier état annoncé par l'API
 
 
+def pause(headers):
+    """Secondes à attendre après un refus 429, ou None s'il vaut mieux renoncer."""
+    quota["refus"] = {k: v for k, v in headers.items() if "ratelimit" in k.lower() or k.lower() == "retry-after"}
+    try:
+        wait = float(headers.get("Retry-After") or 0)
+    except ValueError:
+        return None
+    if not 0 < wait <= 60 or time.time() + wait > quota.setdefault("fin", time.time() + 150):
+        return None
+    return wait + random.random()
+
+
 def get(path):
     headers = {"User-Agent": "prepa-vol/1.0"}
     if os.environ.get("ADSBLOL_KEY"):
         headers["x-api-key"] = os.environ["ADSBLOL_KEY"]
-    for n in range(3):
+    for n in range(6):
         try:
             with urllib.request.urlopen(urllib.request.Request(API + path, headers=headers), timeout=30) as r:
                 quota.update(left=r.headers.get("x-ratelimit-remaining"), of=(r.headers.get("x-ratelimit-limit") or "").split(",")[0])
@@ -71,7 +84,13 @@ def get(path):
             if e.code in (401, 403) and "x-api-key" in headers:
                 raise BadKey from e
             if e.code == 429:
-                raise Quota from e
+                # Limite de débit : on attend le délai demandé par l'API, au plus 2 min 30 en tout par relevé.
+                wait = pause(e.headers)
+                if wait is None:
+                    raise Quota from e
+                time.sleep(wait)
+                err = Quota()
+                continue
             err = e
         except OSError as e:
             err = e
@@ -119,6 +138,7 @@ def current_holds(doc, ap, now):
 
 def survey(ap, idx, limit, now):
     """État du terrain : finales, attentes en cours, vols analysés, avions non vérifiés."""
+    quota.clear()
     acs = around(ap)
     finals = sorted((*f, a["cs"]) for a in acs if (f := on_final(a, ap)))
     final_cs = {f[2] for f in finals}
@@ -259,6 +279,8 @@ def report(ap, st, found, hours, now, wx):
     if quota.get("left"):
         key = "avec clé" if os.environ.get("ADSBLOL_KEY") else "sans clé"
         o += ["", f"Quota adsb.lol {key} : {quota['left']} requêtes restantes sur {quota['of']}."]
+    if quota.get("refus"):
+        o += ["", "Dernier refus de l'API : " + ", ".join(f"{k} = {v}" for k, v in quota["refus"].items()) + "."]
     if st["why"]:
         o += ["", f"⚠ Non vérifiés : {st['why']}."]
 
