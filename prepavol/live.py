@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from math import cos, radians
 from pathlib import Path
 
-from . import airports, rain
+from . import airports, lightning, rain
 from .airports import AirportIndex, angle, dist
 from .analyze import NM, analyze_docs, find_holds
 from .build import airport_card, background, dump, timezones
@@ -268,8 +268,9 @@ def run(terrain, hours, limit, data: Path, site: Path, idx=None):
     if not ap:
         raise Unknown(code)
     now = time.time()
-    side = ThreadPoolExecutor(1)
+    side = ThreadPoolExecutor(2)
     sky = side.submit(rain.live, ap)  # le radar se télécharge pendant l'analyse
+    storm = side.submit(lightning.live, ap, now - min(hours, 3) * 3600, now)
     st = survey(ap, idx, limit, now)
     found = arrivals(st["flights"], ap, now - hours * 3600, now)
     wx = current_weather(ap.icao, hours)
@@ -279,6 +280,8 @@ def run(terrain, hours, limit, data: Path, site: Path, idx=None):
     side.shutdown()
     if wet := sky.result():
         out["rain"] = wet
+    if bolts := storm.result():
+        out["bolt"] = bolts
     out["tz"] = timezones(data / "ref").get(ap.icao, "")
     dump(site / "d" / f"{ap.icao}.json", out)
     return out, text

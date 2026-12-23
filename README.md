@@ -43,6 +43,7 @@ Jusqu'à 51 requêtes adsb.lol par relevé, sur 500 par jour et par adresse IP s
 | Pistes | [OurAirports](https://ourairports.com/data/) | gratuit, domaine public |
 | Radar, archives Europe | [EUMETNET OPERA](https://eumetnet.github.io/openradardata-documentation/) | gratuit, CC BY 4.0 |
 | Radar, archives États-Unis | [NEXRAD, Iowa State University](https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/) | gratuit |
+| Éclairs, Amériques | [GOES-19 GLM](https://registry.opendata.aws/noaa-goes/) (NOAA), toutes les 20 s | gratuit |
 | Pluie, archives ailleurs | [NASA IMERG](https://gpm.nasa.gov/data/imerg) via GIBS, satellite, 10 km, 30 min | gratuit |
 | Radar, direct | [RainViewer](https://www.rainviewer.com/api.html), radars au sol, 2 h | gratuit, usage personnel, mention obligatoire |
 | Fuseaux horaires | [OpenFlights](https://openflights.org/data) | gratuit, ODbL |

@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import median
 
-from . import diversions, rain, routes
+from . import diversions, lightning, rain, routes
 from .airports import AirportIndex
 from .basemap import basemap
 from .ingest import read_day
@@ -27,6 +27,11 @@ HERE = Path(__file__).parent
 ZONES = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat"
 LOT = 5_000_000  # taille visée d'un lot, en octets
 AIRLINES = "https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv"
+
+
+def zipped(x):
+    """Images radar et éclairs compressés : la moitié du poids du site, sinon."""
+    return {"z": base64.b64encode(gzip.compress(json.dumps(x, separators=(",", ":")).encode(), 9)).decode()}
 
 
 def dump(path: Path, data):
@@ -130,6 +135,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     wx.prepare_series(wanted, days)
     sky = rain.History(data / "pluie-4", offline)
     falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
+    bolts = {d: lightning.day(data / "eclairs", d, [idx.by_icao[i] for i in wanted], offline) for d in sorted(days)}
     names, seen, cards = airline_names(ref), Counter(), {}
     blobs = {}
     for icao in wanted:
@@ -140,8 +146,11 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
                "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""), "low": thin_days(rows[icao], days),
                "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
         if wet := rain.merge([f.get(icao) for f in falls]):
-            # Images radar compressées : la moitié du poids du site, sinon.
-            one["rain"] = {"z": base64.b64encode(gzip.compress(json.dumps(wet, separators=(",", ":")).encode(), 9)).decode()}
+            one["rain"] = zipped(wet)
+        flashes = [[int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()), b[icao]]
+                   for d, b in bolts.items() if icao in b]
+        if flashes:
+            one["bolt"] = zipped(flashes)
         blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
     shutil.rmtree(site / "p", ignore_errors=True)
     (site / "p").mkdir(parents=True)

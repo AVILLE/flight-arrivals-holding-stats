@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from unittest import mock
 
-from prepavol import ingest, rain
+from prepavol import ingest, lightning, rain
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
@@ -224,6 +224,27 @@ class Pluie(unittest.TestCase):
                   (255, 210, 0, 255), (255, 170, 0, 255), (255, 68, 0, 255), (193, 0, 0, 255), (255, 255, 255, 255)]
         got = rain.blue_levels(rain.np.array([colors], dtype=rain.np.int32))[0].tolist()
         self.assertEqual(got, [0, 0, 1, 2, 3, 3, 4, 5, 6, 6])
+
+
+@unittest.skipIf(lightning.np is None, "numpy ou h5py absents")
+class Eclairs(unittest.TestCase):
+    def test_codage(self):
+        # Deux éclairs de la même case et du même pas n'en font qu'un ; un éclair lointain est écarté.
+        a = lightning.np.array([[1000, 0.1, 0.1], [1005, 0.1, 0.1], [1300, -0.5, 1.0], [1300, 9, 9]])
+        s, p, out, i = lightning.encode(a, airport(), 1000), [0, 0, 0], [], 0
+        while i < len(s):
+            for k in range(3):
+                r = b = 0
+                while True:
+                    c = (92 if s[i] == " " else ord(s[i])) - 63
+                    i += 1
+                    r |= (c & 31) << b
+                    b += 5
+                    if c < 32:
+                        break
+                p[k] += ~(r >> 1) if r & 1 else r >> 1
+            out.append(tuple(p))
+        self.assertEqual(out, [(0, 3, 3), (2, 30, -15)])
 
 
 class Secours(unittest.TestCase):
