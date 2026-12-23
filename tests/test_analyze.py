@@ -54,6 +54,12 @@ class Holds(unittest.TestCase):
             pts = fly(legs)
             self.assertEqual(find_holds(pts, 0, len(pts) - 1, airport()), [])
 
+    def test_changement_de_sens(self):
+        left = [(d, -r, v) for d, r, v in LAP]
+        pts = fly([(120, 0, 0)] + LAP + left + [(120, 0, 0)])
+        h, = find_holds(pts, 0, len(pts) - 1, airport())
+        self.assertEqual(h["turns"], 2)
+
     def test_gps_brouille(self):
         pts = fly([(60, 0, 0), (60, 24, 0), (60, 0, 0)])
         self.assertEqual(find_holds(pts, 0, len(pts) - 1, airport()), [])
@@ -163,7 +169,7 @@ def decode(s, base):
 
 
 class Deroutements(unittest.TestCase):
-    POS = {"DEP": (0, 0), "BUT": (0, 10), "ALT": (0, 11), "LOIN": (0, 60)}
+    POS = {"DEP": (0, 0), "BUT": (0, 10), "ALT": (0, 10.8), "VILLE": (0, 15), "LOIN": (0, 60)}
 
     def vols(self, *extra):
         usual = [["a%d" % d, "AFR1", "DEP", "BUT", d * 86400, d * 86400 + 5000, None] for d in range(4)]
@@ -180,6 +186,9 @@ class Deroutements(unittest.TestCase):
         far = ["x", "AFR1", "DEP", "LOIN", 5 * 86400, 5 * 86400 + 5000, None]     # indicatif réutilisé
         leg = ["x", "AFR1", "AUTRE", "ALT", 5 * 86400, 5 * 86400 + 5000, None]    # autre étape
         self.assertEqual(dict(find(self.vols(far, leg), self.POS, {"BUT"})), {})
+        other = ["x", "AFR1", "DEP", "VILLE", 5 * 86400 + 4000, 5 * 86400 + 9000, None]  # autre ville, sans détour
+        cut = ["x", "AFR1", "DEP", "ALT", 5 * 86400 + 80000, 6 * 86400 - 5, None]    # fichier coupé à minuit
+        self.assertEqual(dict(find(self.vols(other, cut), self.POS, {"BUT"})), {})
         two = [["a", "BAW2", "DEP", x, d * 86400, d * 86400 + 5, None] for d, x in enumerate(("BUT", "BUT", "ALT"))]
         self.assertEqual(dict(find(two, self.POS, {"BUT"})), {})                  # trop peu de recul
 

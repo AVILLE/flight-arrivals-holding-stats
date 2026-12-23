@@ -169,13 +169,16 @@ def find_holds(pts, i0, i1, idx_dest):
         if min(alts) - elev < 2500:  # tour de piste, remise de gaz, vol à vue
             continue
         # Moins de 90 s par tour est impossible en ligne : positions GPS brouillées.
-        if (seg[-1][T] - seg[0][T]) / (abs(cum[j] - cum[i]) / 360) < 90:
+        # Virages cumulés sans signe : une attente peut changer de sens ; les trous de réception sont ignorés.
+        steps = [b - a for a, b in zip(cum[i:j], cum[i + 1:j + 1]) if 2 <= abs(b - a) < 1e5]
+        turned, net = sum(map(abs, steps)), sum(steps)
+        if (seg[-1][T] - seg[0][T]) / (turned / 360) < 90:
             continue
         lat, lon = sum(p[LAT] for p in seg) / len(seg), sum(p[LON] for p in seg) / len(seg)
         h = {"start": round(seg[0][T]), "end": round(seg[-1][T]),
              "min": round((seg[-1][T] - seg[0][T]) / 60, 1),
-             "turns": max(1, round(abs(cum[j] - cum[i]) / 360)),
-             "dir": "droite" if cum[j] > cum[i] else "gauche",
+             "turns": max(1, round(turned / 360)),
+             "dir": "droite" if net > 0 else "gauche",
              "alt": [round(max(alts), -2), round(min(alts), -2)],
              "lat": round(lat, 3), "lon": round(lon, 3)}
         if idx_dest:

@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from math import cos, radians
 
 from .airports import angle, dist
+from .analyze import NM
 from .tracks import encode
 
 DAY = 86400
@@ -15,6 +16,8 @@ def find(flights, positions, tracked, after=0):
     Renvoie {terrain prévu: [vol, …]} pour les vols posés après `after`, chaque vol étant complété
     par True si l'avion a ensuite rejoint le terrain prévu."""
     seen, by_hex = defaultdict(Counter), defaultdict(list)
+    # À minuit UTC les fichiers sont coupés : une fin de trace n'y est pas forcément un atterrissage.
+    flights = [f for f in flights if 600 < f[5] % DAY < DAY - 600]
     for f in flights:
         seen[f[1], f[2]][f[3]] += 1
         by_hex[f[0]].append(f)
@@ -34,7 +37,12 @@ def find(flights, positions, tracked, after=0):
         if not a or not b or (f[3] != f[2] and dist(*a, *b) > 1_500_000):
             continue
         later = next((g for g in by_hex[f[0]] if g[5] > f[5]), None)
-        out[goal].append([*f, bool(later and later[2] == f[3] and later[3] == goal and later[4] - f[5] < DAY)])
+        sure = bool(later and later[2] == f[3] and later[3] == goal and later[4] - f[5] < DAY / 2)
+        # Sans confirmation, un numéro peut simplement desservir une autre ville ce jour-là : on exige
+        # un retour au départ, un terrain voisin, ou un détour passé à moins de 150 NM du but.
+        near = f[6] and any(dist(lat, lon, *b) < 150 * NM for _, lat, lon, _ in f[6][0])
+        if sure or near or f[3] == f[2] or dist(*a, *b) < 60 * NM:
+            out[goal].append([*f, sure])
     return out
 
 
