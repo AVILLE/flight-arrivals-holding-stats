@@ -26,7 +26,7 @@ WMS = ("https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&RE
        "&BBOX=-180,-90,180,90&WIDTH=3600&HEIGHT=1800&TIME={:%Y-%m-%dT%H:%M:00Z}")
 COLORS = "https://gibs.earthdata.nasa.gov/colormaps/v1.3/GPM_Precipitation_Rate.xml"
 RADAR = "https://api.rainviewer.com/public/weather-maps.json"
-SPAN = 2.5  # degrés de latitude de part et d'autre du terrain
+SPAN = 3.0  # degrés de latitude de part et d'autre du terrain
 
 
 def fetch(url, tries=3):

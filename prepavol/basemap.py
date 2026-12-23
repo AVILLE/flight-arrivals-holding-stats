@@ -6,7 +6,7 @@ import json
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from math import cos, radians
+from math import cos, hypot, radians
 from pathlib import Path
 
 URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_{}.geojson"
@@ -52,23 +52,34 @@ def _shifts(pts, box):
     return [k for k in (-360, 0, 360) if x1 + k >= box[0] and x0 + k <= box[2]]
 
 
-def _round(pts):
-    out = []
-    for p in pts:
-        q = [round(p[0], 3), round(p[1], 3)]
-        if not out or out[-1] != q:
-            out.append(q)
+def _thin(pts, ap, k):
+    """Détail dégressif : 0,1 NM près du terrain, environ 1 NM à 250 NM."""
+    out, last = [], None
+    for x, y in pts:
+        u, v = (x - ap.lon) * k, (y - ap.lat) * 60
+        if last is None or hypot(u - last[0], v - last[1]) > max(0.1, hypot(u, v) * 0.004):
+            out.append([round(x, 3), round(y, 3)])
+            last = (u, v)
     return out
 
 
-def basemap(ap, ref: Path, nm=100):
+def _visible(ring, ap, k):
+    """Une petite ville lointaine n'apporte rien à la carte."""
+    if len(ring) < 3:
+        return False
+    xs, ys = [(p[0] - ap.lon) * k for p in ring], [(p[1] - ap.lat) * 60 for p in ring]
+    away = hypot(sum(xs) / len(xs), sum(ys) / len(ys))
+    return away < 200 and max(max(xs) - min(xs), max(ys) - min(ys)) > away * 0.03
+
+
+def basemap(ap, ref: Path, nm=300):
     dy = nm / 60
     dx = dy / max(0.15, cos(radians(ap.lat)))
     box = (ap.lon - dx, ap.lat - dy, ap.lon + dx, ap.lat + dy)
     names = [n for v in (*POLYGONS.values(), *LINES.values()) for n in v] + [PLACES]
     with ThreadPoolExecutor(5) as ex:
         data = dict(zip(names, ex.map(lambda n: _load(ref, n), names)))
-    out = {}
+    out, scale = {}, cos(radians(ap.lat)) * 60
     for key, files in POLYGONS.items():
         polys = []
         for f in (x for n in files for x in data[n]):
@@ -79,7 +90,9 @@ def basemap(ap, ref: Path, nm=100):
                 if not poly or not poly[0]:
                     continue
                 for k in _shifts(poly[0], box):
-                    rings = [_round(_clip_ring([(p[0] + k, p[1]) for p in r], box)) for r in poly if r]
+                    rings = [_thin(_clip_ring([(p[0] + k, p[1]) for p in r], box), ap, scale) for r in poly if r]
+                    if key == "town" and not _visible(rings[0], ap, scale):
+                        continue
                     if len(rings[0]) > 2:
                         polys.append([r for r in rings if len(r) > 2])
         out[key] = polys
@@ -96,10 +109,10 @@ def basemap(ap, ref: Path, nm=100):
                         if box[0] <= x <= box[2] and box[1] <= y <= box[3]:
                             cur.append((x, y))
                         elif cur:
-                            lines.append(_round(cur))
+                            lines.append(_thin(cur, ap, scale))
                             cur = []
                     if cur:
-                        lines.append(_round(cur))
+                        lines.append(_thin(cur, ap, scale))
         out[key] = [x for x in lines if len(x) > 1]
     places = []
     for f in data[PLACES]:
@@ -107,5 +120,5 @@ def basemap(ap, ref: Path, nm=100):
         for k in (-360, 0, 360):
             if box[0] <= x + k <= box[2] and box[1] <= y <= box[3]:
                 places.append([p["name"], round(x + k, 3), round(y, 3), p.get("pop_max") or 0])
-    out["place"] = sorted(places, key=lambda p: -p[3])[:40]
+    out["place"] = sorted(places, key=lambda p: -p[3])[:90]
     return out

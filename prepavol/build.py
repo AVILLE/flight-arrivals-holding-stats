@@ -51,7 +51,7 @@ def timezones(ref: Path):
 
 
 def background(ap, data: Path):
-    f = data / "fonds" / f"{ap.icao}.json"
+    f = data / "fonds-300" / f"{ap.icao}.json"
     if not f.exists():
         dump(f, basemap(ap, data / "ref"))
     return json.loads(f.read_text())
@@ -112,7 +112,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     wanted = [i for i in tracked() if rows.get(i) or lost.get(i)]
     wx.prepare(wanted, days)
     wx.prepare_series(wanted, days)
-    sky = rain.History(data / "pluie", offline)
+    sky = rain.History(data / "pluie-3", offline)
     falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
     names, seen, cards = airline_names(ref), Counter(), {}
     blobs = {}
