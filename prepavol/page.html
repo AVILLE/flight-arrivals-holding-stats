@@ -122,7 +122,7 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 {
 const FILES=/*FICHIERS*/null;
 // Adresse du relais Cloudflare (dossier relais/) ; vide : direct lancé depuis GitHub seulement
-const RELAIS='';
+const RELAIS='https://relais-prepa-vol.prepa-vol-4827.workers.dev';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),fr=n=>String(+(+n).toFixed(1)).replace('.',','),sp=n=>String(Math.round(n)).replace(/(\d)(?=(\d{3})+$)/g,'$1\u202f'),pl=(n,s,q=s+'s')=>sp(n)+' '+(n>1?q:s);
 let off=0,Z='UTC';const iso=t=>new Date((t+off)*1e3).toISOString(),hm=t=>iso(t).slice(11,16),dm=t=>iso(t).slice(8,10)+'/'+iso(t).slice(5,7);
 const save=(k,v)=>{try{localStorage.setItem('pv-'+k,v)}catch{}},mem=k=>{try{return localStorage.getItem('pv-'+k)||''}catch{return''}};

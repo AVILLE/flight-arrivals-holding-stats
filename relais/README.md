@@ -11,7 +11,7 @@ relevé est publique.
 2. Nom du projet : `relais-prepa-vol`. Répertoire racine : `relais`. Commande de déploiement : `npx wrangler deploy`.
 3. Une fois déployé : **Settings**, **Variables and Secrets**, ajouter deux éléments de type **Secret** :
    `ADSBLOL_KEY` (la clé adsb.lol) et `CODE` (un code d'accès long, au choix).
-4. Copier l'adresse du relais, en `workers.dev`, dans `const RELAIS=''` de `prepavol/page.html`.
+4. Copier l'adresse du relais, en `workers.dev`, dans `const RELAIS` de `prepavol/page.html`.
 
 Pour une autre adresse de page que celle de ce dépôt, modifier `ORIGINE` dans `wrangler.toml`.
 
