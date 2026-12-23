@@ -13,6 +13,9 @@ relevé est publique.
    `ADSBLOL_KEY` (la clé adsb.lol) et `CODE` (un code d'accès long, au choix).
 4. Copier l'adresse du relais, en `workers.dev`, dans `const RELAIS` de `prepavol/page.html`.
 
+Si le projet Cloudflare existe déjà : **Settings**, **Build**, **Connect**, avec les mêmes réglages et sans « Preview
+builds ». Le premier déploiement part au prochain envoi sur `main`.
+
 Pour une autre adresse de page que celle de ce dépôt, modifier `ORIGINE` dans `wrangler.toml`.
 
 ## Limites
