@@ -129,11 +129,21 @@ def survey(ap, idx, limit, now):
     rest = parked + climbing
     rest, skipped = rest[:limit - len(first)], len(rest) - max(0, limit - len(first))
 
+    why = Counter()
+    if skipped > 0:
+        why[f"limite de {limit}"] = skipped
+
     def one(a):
         try:
             raw = get(f"/1/trace/full/{a['hex']}")
-        except (Quota, OSError):
+        except Quota:
+            why["quota adsb.lol"] += 1
             return None
+        except OSError as e:
+            why[f"panne ({getattr(e, 'code', type(e).__name__)})"] += 1
+            return None
+        if not raw:
+            why["sans trajectoire"] += 1
         doc = raw and compact(raw, re.compile(b""))
         return json.loads(doc) if doc else {}
 
@@ -152,7 +162,9 @@ def survey(ap, idx, limit, now):
             tracks[a["hex"]] = (a, d, next((f[0] for f in finals if f[2] == a["cs"]), None))
     flights = [f for d in docs[len(first):] if d for f in analyze_docs([d], idx, AIRLINE)]
     return {"finals": finals, "holding": holding, "checked": checked, "inbound": len(inbound),
-            "flights": flights, "tracks": tracks, "docs": {d["icao"]: d for d in docs if d}, "missed": sum(d is None for d in docs) + max(0, skipped)}
+            "flights": flights, "tracks": tracks, "docs": {d["icao"]: d for d in docs if d}, "missed": sum(d is None for d in docs) + max(0, skipped),
+            "why": ", ".join(f"{k} : {n}" for k, n in why.most_common()),
+            "seen": f"{len(parked)} au sol, {len(climbing)} au départ, {len(landing)} en finale, {len(inbound)} autres en vol"}
 
 
 def arrivals(flights, ap, since, now):
@@ -177,7 +189,7 @@ def direct_file(ap, st, found, hours, now, wx, lines):
                          max(50, alt - ap.elev)))
         rows.append(row(a["cs"], a.get("t"), None, rwy, True, None, 0, None, holds, [], path, now))
     return {"ap": airport_card(ap), "t0": round(since), "t1": round(now), "f": sorted(rows, key=lambda x: x[0]),
-            "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [], "missed": st["missed"],
+            "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [], "missed": st["missed"], "why": st["why"], "seen": st["seen"],
             "now": [re.sub(r"^- |\*\*", "", x) for x in lines]}
 
 
@@ -225,8 +237,9 @@ def report(ap, st, found, hours, now, wx):
     ga = [(f, g) for f in found for g in f["ga"]]
     if ga:
         o += ["", "**Remises de gaz :** " + ", ".join(f"{f['cs']} piste {g['rwy']} à {hm(g['t'])}" for f, g in ga)]
-    if st["missed"]:
-        o += ["", f"⚠ {st['missed']} avions au sol ou au départ non vérifiés (limite, quota ou panne)."]
+    o += ["", f"Avions captés à moins de {RADIUS} NM : {st['seen']}."]
+    if st["why"]:
+        o += ["", f"⚠ Non vérifiés : {st['why']}."]
 
     for title, rows in (("METAR", wx["metar"][:4]), ("TAF en vigueur", wx["taf"])):
         o += ["", f"### {title}", "", "```", *(rows or ["Non disponible"]), "```"]
