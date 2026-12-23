@@ -1,10 +1,9 @@
-"""Assemble arrivées, météo et fonds de carte : une page et un jeu de fichiers par terrain.
+"""Assemble arrivées, météo et fonds de carte.
 
 site/index.html        la page (historique et direct)
-site/liste.json        terrains, compagnies, jours couverts
-site/h/<OACI>.json     historique d'un terrain
-site/m/<OACI>.json     fond de carte
-site/d/<OACI>.json     dernier relevé direct (écrit par live.py)
+site/liste.json        terrains (avec leur lot), compagnies, jours couverts
+site/p/<lot>.json      {terrain: historique + fond de carte} ; un grand terrain seul, les petits groupés
+site/d/<OACI>.json     dernier relevé direct, fond compris (écrit par live.py)
 """
 import csv
 import io
@@ -22,6 +21,7 @@ from .ingest import read_day
 from .tracks import Extractor, stitch
 
 HERE = Path(__file__).parent
+LOT = 3_500_000  # taille visée d'un lot, en octets
 AIRLINES = "https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv"
 
 
@@ -39,6 +39,13 @@ def airport_card(ap):
     return {"icao": ap.icao, "iata": ap.iata, "name": ap.name, "city": ap.city.split(" (")[0], "lat": ap.lat, "lon": ap.lon,
             "rw": [[a.ident, round(a.lat, 5), round(a.lon, 5), b.ident, round(b.lat, 5), round(b.lon, 5)]
                    for a, b in zip(ap.runways[::2], ap.runways[1::2])]}
+
+
+def background(ap, data: Path):
+    f = data / "fonds" / f"{ap.icao}.json"
+    if not f.exists():
+        dump(f, basemap(ap, data / "ref"))
+    return json.loads(f.read_text())
 
 
 def airline_names(ref: Path):
@@ -89,19 +96,27 @@ def build(data: Path, flights, days, prefixes, wx, site: Path):
     wx.prepare(wanted, days)
     wx.prepare_series(wanted, days)
     names, seen, cards = airline_names(ref), Counter(), {}
-    for old in ("h", "m"):
-        shutil.rmtree(site / old, ignore_errors=True)
+    blobs = {}
     for icao in wanted:
         ap = idx.by_icao[icao]
         cards[icao] = [ap.iata, ap.name, ap.city.split(" (")[0], len(rows[icao])]
         seen.update(r[1][:3] for r in rows[icao])
-        dump(site / "h" / f"{icao}.json", {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
-                                           "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, [])})
-        fond = data / "fonds" / f"{icao}.json"
-        if not fond.exists():
-            dump(fond, basemap(ap, ref))
-        (site / "m").mkdir(parents=True, exist_ok=True)
-        shutil.copy(fond, site / "m" / fond.name)
+        one = {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
+               "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
+        blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
+    shutil.rmtree(site / "p", ignore_errors=True)
+    (site / "p").mkdir(parents=True)
+    lots = []
+    for icao in sorted(blobs, key=lambda i: -len(blobs[i])):
+        lot = next((x for x in lots if x[0] + len(blobs[icao]) <= LOT), None)
+        if not lot:
+            lots.append(lot := [0, []])
+        lot[0] += len(blobs[icao])
+        lot[1].append(icao)
+    for n, (_, members) in enumerate(lots, 1):
+        (site / "p" / f"{n:02d}.json").write_text("{" + ",".join(f'"{i}":{blobs[i]}' for i in members) + "}")
+        for i in members:
+            cards[i].append(f"{n:02d}")
     dump(site / "liste.json", {"built": datetime.now(timezone.utc).isoformat(timespec="minutes"),
                                "days": [d.isoformat() for d in sorted(days)], "company": prefixes[0],
                                "airlines": {c: names.get(c, "") for c, _ in seen.most_common()}, "airports": cards,

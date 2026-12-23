@@ -20,7 +20,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import tempfile
 import time
 import urllib.error
@@ -34,8 +33,7 @@ from pathlib import Path
 from . import airports
 from .airports import AirportIndex, angle, dist
 from .analyze import NM, analyze_docs, find_holds
-from .basemap import basemap
-from .build import airport_card, dump
+from .build import airport_card, background, dump
 from .ingest import compact
 from .tracks import AIRLINE, arrival_path, flight_row, row
 from .weather import Unavailable, Weather
@@ -262,7 +260,7 @@ class Unknown(Exception):
 
 
 def run(terrain, hours, limit, data: Path, site: Path, idx=None):
-    """Relève un terrain ; écrit site/d/<OACI>.json et le fond de carte. Renvoie (données, texte)."""
+    """Relève un terrain ; écrit site/d/<OACI>.json. Renvoie (données, texte)."""
     airports.fetch(data / "ref")
     idx = idx or AirportIndex(data / "ref")
     code = terrain.strip().upper()
@@ -275,12 +273,8 @@ def run(terrain, hours, limit, data: Path, site: Path, idx=None):
     wx = current_weather(ap.icao, hours)
     text = report(ap, st, found, hours, now, wx)
     out = direct_file(ap, st, found, hours, now, wx, [x for x in text.split("###")[1].splitlines() if x.startswith("- ")])
+    out["map"] = background(ap, data)
     dump(site / "d" / f"{ap.icao}.json", out)
-    fond = data / "fonds" / f"{ap.icao}.json"
-    if not fond.exists():
-        dump(fond, basemap(ap, data / "ref"))
-    (site / "m").mkdir(parents=True, exist_ok=True)
-    shutil.copy(fond, site / "m" / fond.name)
     return out, text
 
 
@@ -315,7 +309,7 @@ def main():
     (a.site / "index.html").write_text(page)
     # Carte autonome de ce relevé : un seul fichier, sans serveur ni réseau.
     files = {"liste.json": {**liste, "airports": {icao: liste["airports"][icao][:3] + [0]}, "days": [], "direct": [icao]},
-             f"d/{icao}.json": out, f"m/{icao}.json": json.loads((a.site / "m" / f"{icao}.json").read_text())}
+             f"d/{icao}.json": out}
     blob = json.dumps(files, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     (a.site / "direct.html").write_text(page.replace("/*FICHIERS*/null", blob))
 
