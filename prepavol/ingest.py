@@ -140,7 +140,7 @@ def _init(ref_dir, wanted):
 
 
 def _work(batch, company, start):
-    """Pour chaque avion : (hex, trace compacte si compagnie suivie, arrivées, tête, queue)."""
+    """Pour chaque avion : (hex, trace compacte si compagnie suivie, arrivées, tête, queue, vols)."""
     out = []
     for name, raw in batch:
         c = compact(raw, ANY_AIRLINE)
@@ -148,9 +148,9 @@ def _work(batch, company, start):
             continue
         doc = json.loads(c)
         mine = any(p[7] and p[7][:3] in company and p[7][3:4].isdigit() for p in doc["trace"])
-        got, head, tail = _ex.day(doc, start)
-        if mine or got or tail:
-            out.append((name, gzip.compress(c, 6) if mine else None, got, head, tail))
+        got, head, tail, trips = _ex.day(doc, start)
+        if mine or got or tail or trips:
+            out.append((name, gzip.compress(c, 6) if mine else None, got, head, tail, trips))
     return out
 
 
@@ -162,7 +162,7 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
     """
     out = data / "raw" / "-".join(prefixes) / day.isoformat()
     all_out = data / "jours" / f"{day}.json.gz"
-    key = " ".join(sorted(wanted))
+    key = "v2 " + " ".join(sorted(wanted))
     if out.is_dir() and all_out.exists() and read_day(all_out)["wanted"] == key:
         return "cache"
     parts = find_parts(day)
@@ -174,17 +174,18 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
     all_out.parent.mkdir(parents=True, exist_ok=True)
     start = calendar.timegm(day.timetuple())
     seen = kept = 0
-    arrivals, heads, tails = [], {}, {}
+    arrivals, flights, heads, tails = [], [], {}, {}
     pending = deque()
 
     def drain(limit):
         nonlocal kept
         while len(pending) > limit:
-            for name, c, got, head, tail in pending.popleft().result():
+            for name, c, got, head, tail, trips in pending.popleft().result():
                 if c:
                     (tmp / f"{name}.json.gz").write_bytes(c)
                     kept += 1
                 arrivals.extend([name, *g] for g in got)
+                flights.extend([name, *x] for x in trips)
                 if head:
                     heads[name] = head
                 if tail:
@@ -210,7 +211,7 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
         drain(0)
     if seen < 1000:
         raise RuntimeError(f"archive {day} anormalement petite ({seen} avions)")
-    blob = json.dumps({"wanted": key, "arrivals": arrivals, "heads": heads, "tails": tails}, separators=(",", ":"))
+    blob = json.dumps({"wanted": key, "arrivals": arrivals, "flights": flights, "heads": heads, "tails": tails}, separators=(",", ":"))
     part = all_out.with_suffix(f".{os.getpid()}")
     part.write_bytes(gzip.compress(blob.encode(), 5))
     part.replace(all_out)

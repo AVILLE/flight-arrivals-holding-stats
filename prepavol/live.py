@@ -30,10 +30,10 @@ from datetime import datetime, timezone
 from math import cos, radians
 from pathlib import Path
 
-from . import airports
+from . import airports, rain
 from .airports import AirportIndex, angle, dist
 from .analyze import NM, analyze_docs, find_holds
-from .build import airport_card, background, dump
+from .build import airport_card, background, dump, timezones
 from .ingest import compact
 from .tracks import AIRLINE, arrival_path, flight_row, row
 from .weather import Unavailable, Weather
@@ -268,12 +268,18 @@ def run(terrain, hours, limit, data: Path, site: Path, idx=None):
     if not ap:
         raise Unknown(code)
     now = time.time()
+    side = ThreadPoolExecutor(1)
+    sky = side.submit(rain.live, ap)  # le radar se télécharge pendant l'analyse
     st = survey(ap, idx, limit, now)
     found = arrivals(st["flights"], ap, now - hours * 3600, now)
     wx = current_weather(ap.icao, hours)
     text = report(ap, st, found, hours, now, wx)
     out = direct_file(ap, st, found, hours, now, wx, [x for x in text.split("###")[1].splitlines() if x.startswith("- ")])
-    out["map"] = background(ap, data)
+    out["map"], out["div"] = background(ap, data), []
+    side.shutdown()
+    if wet := sky.result():
+        out["rain"] = wet
+    out["tz"] = timezones(data / "ref").get(ap.icao, "")
     dump(site / "d" / f"{ap.icao}.json", out)
     return out, text
 

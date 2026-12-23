@@ -14,13 +14,14 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import routes
+from . import diversions, rain, routes
 from .airports import AirportIndex
 from .basemap import basemap
 from .ingest import read_day
 from .tracks import Extractor, stitch
 
 HERE = Path(__file__).parent
+ZONES = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat"
 LOT = 3_500_000  # taille visée d'un lot, en octets
 AIRLINES = "https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv"
 
@@ -41,6 +42,14 @@ def airport_card(ap):
                    for a, b in zip(ap.runways[::2], ap.runways[1::2])]}
 
 
+def timezones(ref: Path):
+    """Fuseau IANA par terrain (OpenFlights, ODbL)."""
+    f = ref / "openflights.dat"
+    if not f.exists():
+        f.write_bytes(urllib.request.urlopen(ZONES, timeout=30).read())
+    return {r[5]: r[11] for r in csv.reader(io.StringIO(f.read_text("utf-8"))) if len(r) > 11 and "/" in r[11]}
+
+
 def background(ap, data: Path):
     f = data / "fonds" / f"{ap.icao}.json"
     if not f.exists():
@@ -56,14 +65,20 @@ def airline_names(ref: Path):
 
 
 def all_arrivals(data: Path, idx, days):
-    """{terrain: lignes triées}, vols à cheval sur minuit recollés."""
-    ex, out = Extractor(idx, tracked()), defaultdict(list)
+    """({terrain: lignes triées}, tous les vols), vols à cheval sur minuit recollés."""
+    ex, out, trips = Extractor(idx, tracked()), defaultdict(list), []
     for d in sorted(days):
         day = read_day(data / "jours" / f"{d}.json.gz")
         prev = data / "jours" / f"{d - timedelta(days=1)}.json.gz"
         tails = read_day(prev)["tails"] if prev.exists() else {}
+        heads = day["heads"]
+        for f in day["flights"]:  # origine des vols déjà en l'air à minuit
+            head, tail = heads.get(f[0]), tails.get(f[0])
+            if head and tail and head[0] == f[5]:
+                f[2], f[4] = f[2] or tail[0], tail[1]
+            trips.append(f)
         for h, icao, t1, row in day["arrivals"]:
-            head, tail = day["heads"].get(h), tails.get(h)
+            head, tail = heads.get(h), tails.get(h)
             if head and tail and head[0] == t1:  # déjà en vol à minuit
                 new = stitch(ex, h, tail, head) if head[1] else []
                 row = new[0][2] if new else row
@@ -71,7 +86,7 @@ def all_arrivals(data: Path, idx, days):
             out[icao].append(row)
     for rows in out.values():
         rows.sort(key=lambda r: r[0])
-    return out
+    return out, trips
 
 
 def lost_flights(flights, prefixes, idx, ref, days):
@@ -87,14 +102,18 @@ def lost_flights(flights, prefixes, idx, ref, days):
     return out
 
 
-def build(data: Path, flights, days, prefixes, wx, site: Path):
+def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     ref = data / "ref"
     idx = AirportIndex(ref)
-    rows = all_arrivals(data, idx, days)
+    rows, trips = all_arrivals(data, idx, days)
+    diverted = diversions.find(trips, {i: (a.lat, a.lon) for i, a in idx.by_icao.items()}, set(tracked()))
+    zones = timezones(ref)
     lost = lost_flights(flights, prefixes, idx, ref, days)
     wanted = [i for i in tracked() if rows.get(i) or lost.get(i)]
     wx.prepare(wanted, days)
     wx.prepare_series(wanted, days)
+    sky = rain.History(data / "pluie", offline)
+    falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
     names, seen, cards = airline_names(ref), Counter(), {}
     blobs = {}
     for icao in wanted:
@@ -102,7 +121,10 @@ def build(data: Path, flights, days, prefixes, wx, site: Path):
         cards[icao] = [ap.iata, ap.name, ap.city.split(" (")[0], len(rows[icao])]
         seen.update(r[1][:3] for r in rows[icao])
         one = {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
+               "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""),
                "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, []), "map": background(ap, data)}
+        if wet := rain.merge([f.get(icao) for f in falls]):
+            one["rain"] = wet
         blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
     shutil.rmtree(site / "p", ignore_errors=True)
     (site / "p").mkdir(parents=True)

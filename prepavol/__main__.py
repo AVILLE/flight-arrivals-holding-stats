@@ -50,7 +50,8 @@ def main():
         if date.fromisoformat(old.name[:10]) < limit:
             old.unlink()
     flights = analyze(raw, a.data / "ref", prefixes, ok)
-    rows = build(a.data, flights, days, prefixes, Weather(a.data / "wx", a.sans_meteo), a.site)
+    rows = build(a.data, flights, days, prefixes, Weather(a.data / "wx", a.sans_meteo), a.site,
+                 a.sans_meteo)
     n = [r for v in rows.values() for r in v]
     print(f"{len(n)} arrivées toutes compagnies sur {len(rows)} terrains, {sum(bool(r[4]) for r in n)} pistes identifiées, "
           f"{sum(bool(r[8]) for r in n)} vols avec attente -> {a.site}/index.html")

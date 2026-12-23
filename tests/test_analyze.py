@@ -5,9 +5,11 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from prepavol import rain
 from prepavol.airports import Airport, Runway
 from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
+from prepavol.diversions import find
 from prepavol.live import current_holds, on_final
 from prepavol.tracks import arrival_path, encode, simplify, thin
 from prepavol.weather import Weather
@@ -158,6 +160,44 @@ def decode(s, base):
             p[k] += ~(r >> 1) if r & 1 else r >> 1
         out.append((base + p[0] * 2, *p[1:]))
     return out
+
+
+class Deroutements(unittest.TestCase):
+    POS = {"DEP": (0, 0), "BUT": (0, 10), "ALT": (0, 11), "LOIN": (0, 60)}
+
+    def vols(self, *extra):
+        usual = [["a%d" % d, "AFR1", "DEP", "BUT", d * 86400, d * 86400 + 5000, None] for d in range(4)]
+        return usual + list(extra)
+
+    def test_deroutement(self):
+        v = ["x", "AFR1", "DEP", "ALT", 5 * 86400, 5 * 86400 + 5000, None]
+        hop = ["x", "AFR1", "ALT", "BUT", 5 * 86400 + 9000, 5 * 86400 + 12000, None]
+        got = find(self.vols(v), self.POS, {"BUT"})
+        self.assertEqual([(f[3], f[7]) for f in got["BUT"]], [("ALT", False)])
+        self.assertEqual([(f[3], f[7]) for f in find(self.vols(v, hop), self.POS, {"BUT"})["BUT"]], [("ALT", True)])
+
+    def test_prudence(self):
+        far = ["x", "AFR1", "DEP", "LOIN", 5 * 86400, 5 * 86400 + 5000, None]     # indicatif réutilisé
+        leg = ["x", "AFR1", "AUTRE", "ALT", 5 * 86400, 5 * 86400 + 5000, None]    # autre étape
+        self.assertEqual(dict(find(self.vols(far, leg), self.POS, {"BUT"})), {})
+        two = [["a", "BAW2", "DEP", x, d * 86400, d * 86400 + 5, None] for d, x in enumerate(("BUT", "BUT", "ALT"))]
+        self.assertEqual(dict(find(two, self.POS, {"BUT"})), {})                  # trop peu de recul
+
+
+@unittest.skipIf(rain.np is None, "numpy et Pillow absents")
+class Pluie(unittest.TestCase):
+    def test_images(self):
+        a = rain.np.array([[0] * 50, [3] * 49 + [1]], dtype=rain.np.uint8)
+        txt = rain.rle(a)
+        flat = [int(txt[i]) for i in range(0, len(txt), 2) for _ in range(ord(txt[i + 1]) - 48)]
+        self.assertEqual(flat, a.ravel().tolist())
+
+    def test_palette_radar(self):
+        # Du plus faible au plus fort : beige, bleu clair, bleu nuit, jaune, orange, rouge, blanc.
+        colors = [(142, 133, 111, 94), (136, 221, 238, 255), (0, 163, 224, 255), (0, 85, 136, 255), (0, 71, 104, 255),
+                  (255, 210, 0, 255), (255, 170, 0, 255), (255, 68, 0, 255), (193, 0, 0, 255), (255, 255, 255, 255)]
+        got = rain.blue_levels(rain.np.array([colors], dtype=rain.np.int32))[0].tolist()
+        self.assertEqual(got, [0, 0, 1, 2, 3, 3, 4, 5, 6, 6])
 
 
 class Meteo(unittest.TestCase):

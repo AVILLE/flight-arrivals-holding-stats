@@ -2,7 +2,7 @@
 from math import cos, radians
 
 from .airports import angle, dist
-from .analyze import NM, analyze_docs, find_end, ground, height, split_legs
+from .analyze import NM, analyze_docs, find_end, find_holds, ground, height, split_legs
 
 AIRLINE = "^[A-Z]{3}[0-9]"
 RADIUS = 45  # NM autour du terrain conservés dans l'historique
@@ -98,22 +98,44 @@ class Extractor:
         return any((p[3] == "ground" or (p[3] or 99999) < 12000) and (int(p[1] * 5), int(p[2] * 5)) in self.cells
                    for p in doc["trace"] if p[1] is not None)
 
-    def flights(self, docs):
+    def analyze(self, docs):
         doc = {**docs[-1], "trace": sorted((p for d in docs for p in d["trace"] if p[1] is not None), key=lambda p: p[0])}
+        return doc, analyze_docs([doc], self.idx, AIRLINE, self.wanted)
+
+    def flights(self, docs, done=None):
+        doc, flights = done or self.analyze(docs)
         out = []
-        for f in analyze_docs([doc], self.idx, AIRLINE, self.wanted):
+        for f in flights:
             if f["arr"] in self.wanted and not f.get("inferred") and f.get("ga") is not None:
                 out.append((f["arr"], f["t1"], flight_row(f, doc["trace"], self.idx.by_icao[f["arr"]])))
         return out
 
+    def journey(self, doc, f):
+        """[indicatif, départ, arrivée, t0, t1, détour] ; détour = trajectoire et attentes d'un vol
+        nettement plus long que la route directe (candidat au déroutement), sinon None."""
+        a, b, detour = self.idx.by_icao.get(f["dep"]), self.idx.by_icao.get(f["arr"]), None
+        if a and b:
+            pts = [p for p in doc["trace"] if f["t0"] <= p[0] <= f["t1"] and height(p) is not None]
+            step = pts[::max(1, len(pts) // 150)] + pts[-1:]
+            flown = sum(dist(p[1], p[2], q[1], q[2]) for p, q in zip(step, step[1:])) / NM
+            if flown > 1.25 * dist(a.lat, a.lon, b.lat, b.lon) / NM + 60:
+                last = [p for p in pts if p[0] > f["t1"] - 10800]
+                k = cos(radians(b.lat)) * 60
+                flat = [(p[0], angle(p[2], b.lon) * k, (p[1] - b.lat) * 60, 0 if ground(p) else height(p)) for p in last]
+                holds = f["holds"] if f["arr"] in self.wanted else find_holds(last, 0, len(last) - 1, b)
+                detour = [[[round(t - f["t1"]), round(b.lat + y / 60, 3), round(b.lon + x / k, 3), round(h, -1)]
+                           for t, x, y, h in simplify(flat, 0.4, 500)], [hold_row(h, f["t1"]) for h in holds]]
+        return [f["cs"], f["dep"], f["arr"], f["t0"], f["t1"], detour]
+
     def day(self, doc, start):
-        """(arrivées, tête, queue). La tête et la queue servent à recoller un vol coupé par minuit :
+        """(arrivées, tête, queue, tous les vols). La tête et la queue servent à recoller un vol coupé par minuit :
         queue = origine et dernière heure du vol en cours à la fin du jour ; tête = heure du premier
         atterrissage d'un avion déjà en vol à minuit, avec sa trajectoire s'il est arrivé avant 1 h 30."""
         pts, head, tail = [p for p in doc["trace"] if height(p) is not None], None, None
-        got = self.flights([doc]) if self.useful(doc) else []
         if not pts:
-            return got, None, None
+            return [], None, None, []
+        done = self.analyze([doc])
+        got = self.flights(None, done) if self.useful(doc) else []
         if got and pts[0][3] != "ground" and height(pts[0]) > 1500 and pts[0][0] < start + 7200:
             t1 = min(t for _, t, _ in got)
             head = [t1, [p for p in pts if p[0] <= t1 + 60] if t1 < start + 5400 else None]
@@ -122,7 +144,7 @@ class Extractor:
             dep = find_end(pts, i, len(pts) - 1, self.idx, False)[0]
             tail = [dep and dep.icao, round(pts[i][0]), doc["type"],
                     thin([p for p in pts[i:] if p[0] > start + 86400 - 3600])]
-        return got, head, tail
+        return got, head, tail, [self.journey(done[0], f) for f in done[1] if f["arr"] and not f.get("inferred")]
 
 
 def thin(pts):
