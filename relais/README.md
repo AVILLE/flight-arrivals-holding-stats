@@ -18,6 +18,13 @@ builds ». Le premier déploiement part au prochain envoi sur `main`.
 
 Pour une autre adresse de page que celle de ce dépôt, modifier `ORIGINE` dans `wrangler.toml`.
 
+## Second réseau
+
+Les positions autour du terrain sont complétées par [adsb.fi](https://adsb.fi), gratuit pour un usage personnel non
+commercial. Chaque avion est compté une fois, d'après son identifiant OACI. Les avions vus par adsb.fi seul
+s'affichent, mais ne sont pas enregistrés dans le dernier relevé public. adsb.fi ne donne pas d'historique : les
+atterrissages passés viennent toujours d'adsb.lol.
+
 ## Limites
 
 Un relevé coûte jusqu'à 52 requêtes, soit 4 par heure et une quinzaine par jour. Le compteur ignore les relevés

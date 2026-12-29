@@ -60,6 +60,16 @@ export class Garde extends DurableObject {
     await this.ctx.storage.put('strikes', 0);
   }
 
+  // adsb.fi : une requête par seconde au plus ; après un échec, on s'en passe 5 min.
+  second() {
+    if (Date.now() < (this.fiAt || 0)) return false;
+    this.fiAt = Date.now() + 1500;
+    return true;
+  }
+  secondFailed() {
+    this.fiAt = Date.now() + 300e3;
+  }
+
   usage() {
     const now = Date.now() / 1000, n = s => this.sent.filter(t => now - t < s).length;
     return {heure: [n(3600), 230], jour: [n(86400), 850]};
@@ -110,6 +120,38 @@ async function upstream(env, garde, path) {
   return new Response(r.body, {headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
 }
 
+// Second réseau, pour les terrains mal captés par adsb.lol. Usage personnel, source citée dans la page.
+async function second(env, garde, lat, lon, r) {
+  if (!(await garde.second())) return null;
+  try {
+    const x = await fetch(`${env.API2 || 'https://opendata.adsb.fi/api'}/v3/lat/${lat.toFixed(4)}/lon/${lon.toFixed(4)}/dist/${Math.round(r)}`,
+      {headers: {'user-agent': 'prepa-vol-relais/1.0'}, signal: AbortSignal.timeout(8000)});
+    if (!x.ok) throw x.status;
+    return (await x.json()).ac || [];
+  } catch {
+    await garde.secondFailed();
+    return null;
+  }
+}
+
+// Réunit les deux réseaux sans doublon : un avion = un identifiant OACI, et un seul par indicatif.
+// Vu des deux côtés, on garde la position la plus récente ; `src: 'fi'` marque ceux qu'adsb.lol ne voit pas.
+export function merge(first, extra) {
+  const age = a => a.seen_pos ?? 1e9, call = a => (a.flight || '').trim(), out = new Map(first.map(a => [a.hex, a]));
+  const calls = new Map(first.filter(a => a.lat != null && age(a) <= 60 && call(a)).map(a => [call(a), a.hex]));
+  for (const b of extra) {
+    if (b.lat == null) continue;
+    const a = out.get(b.hex);
+    if (a) {
+      if (a.lat == null || age(b) + 2 < age(a)) out.set(b.hex, {...a, ...b, flight: call(b) ? b.flight : a.flight});
+    } else if (!b.hex.startsWith('~') && !calls.has(call(b))) {
+      out.set(b.hex, {...b, src: 'fi'});
+      if (call(b)) calls.set(call(b), b.hex);
+    }
+  }
+  return [...out.values()];
+}
+
 async function weather(env, icao, ctx) {
   const key = new Request(`https://cache.relais/meteo/${icao}`), hit = await caches.default.match(key);
   if (hit) return new Response(hit.body, hit);
@@ -152,7 +194,11 @@ async function route(req, env, ctx) {
   if (req.method === 'GET' && what === 'zone' && icao) {
     const [lat, lon, r] = ['lat', 'lon', 'r'].map(k => parseFloat(url.searchParams.get(k)));
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && r > 0 && r <= 250)) return reply({error: 'Zone invalide'}, 400);
-    return upstream(env, garde, `/v2/point/${lat.toFixed(4)}/${lon.toFixed(4)}/${Math.round(r)}`);
+    const [main, extra] = await Promise.all([upstream(env, garde, `/v2/point/${lat.toFixed(4)}/${lon.toFixed(4)}/${Math.round(r)}`),
+      r <= 100 ? second(env, garde, lat, lon, r) : null]);
+    if (!main.ok || !extra) return main;
+    const d = (await main.json()) || {}, ac = merge(d.ac || [], extra);
+    return reply({...d, ac, fi: ac.filter(a => a.src).length});
   }
   if (req.method === 'GET' && what === 'trace' && /^[0-9a-f]{6}$/.test(arg)) return upstream(env, garde, `/1/trace/full/${arg}`);
   if (req.method === 'PUT' && what === 'dernier' && icao) {
