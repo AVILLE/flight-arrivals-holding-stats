@@ -8,24 +8,32 @@ jobs:
     steps:
       - run: |
           python3 - <<'P'
-          import json, time, urllib.request as u
-          from collections import Counter
+          import json, math, re, time, urllib.request as u
           def get(p):
               try:
-                  with u.urlopen("https://opensky-network.org/api" + p, timeout=25) as r:
+                  with u.urlopen(u.Request(p, headers={"User-Agent": "prepa-vol/1.0"}), timeout=25) as r:
                       return json.load(r)
               except Exception as e:
-                  return str(e)[:80]
-          for n, la, lo in (("SKBO", 4.70, -74.15), ("MMMX", 19.44, -99.07), ("VIDP", 28.57, 77.1), ("HECA", 30.12, 31.4), ("GMMN", 33.37, -7.59),
-                            ("GOBD", 14.67, -17.07), ("DIAP", 5.26, -3.93), ("DNMM", 6.58, 3.32), ("ZSPD", 31.14, 121.8), ("SBSV", -12.91, -38.33)):
-              s = get(f"/states/all?lamin={la-1}&lomin={lo-1}&lamax={la+1}&lomax={lo+1}")
-              print(n, "positions", len(s.get("states") or []) if isinstance(s, dict) else s, flush=True)
-              if isinstance(s, str) and "HTTP" not in s:
-                  break
-          d = 1798416000  # 28/12 00:00 UTC
-          for n in ("SKBO", "MMMX", "MMSM", "VIDP", "HECA", "GMMN", "GOBD", "DIAP", "DNMM", "ZSPD", "SBSV", "VHHH"):
-              s = get(f"/flights/arrival?airport={n}&begin={d}&end={d+86399}")
-              print(n, "arrivées du 28/12", len(s) if isinstance(s, list) else s, flush=True)
-              if isinstance(s, str) and "HTTP" not in s:
-                  break
+                  return str(e)[:60]
+          line = re.compile("[A-Z]{3}[0-9]")
+          def show(d):
+              return f"{len(d)} dont bas {sum(d.values())}" if isinstance(d, dict) else d
+          for n, la, lo, elev in (("SKBO", 4.70, -74.15, 8361), ("MMMX", 19.44, -99.07, 7316), ("VIDP", 28.57, 77.1, 777), ("SCEL", -33.39, -70.79, 1555),
+                                  ("SBGL", -22.81, -43.25, 28), ("MMUN", 21.04, -86.87, 22), ("HECA", 30.12, 31.4, 382), ("OLBA", 33.82, 35.49, 87), ("LFPG", 49.01, 2.55, 392)):
+              k = math.cos(math.radians(la)); near = lambda a, o: math.hypot(a - la, (o - lo) * k) * 60 <= 60
+              s = get(f"https://opensky-network.org/api/states/all?lamin={la-1}&lomin={lo-1/k}&lamax={la+1}&lomax={lo+1/k}")
+              if isinstance(s, dict):
+                  s = {x[0]: bool(x[8]) or ((x[13] or x[7] or 1e9) / .3048 - elev < 5000) for x in s.get("states") or []
+                       if x[6] is not None and near(x[6], x[5]) and line.match(x[1] or "") and s["time"] - (x[3] or 0) <= 60}
+              o = {}
+              for m, url in (("lol", f"https://api.adsb.lol/v2/point/{la}/{lo}/60"), ("fi", f"https://opendata.adsb.fi/api/v3/lat/{la}/lon/{lo}/dist/60")):
+                  a = get(url)
+                  if isinstance(a, dict):
+                      a = {x["hex"]: x.get("alt_baro") == "ground" or (isinstance(x.get("alt_baro"), (int, float)) and x["alt_baro"] - elev < 5000)
+                           for x in a.get("ac") or [] if x.get("lat") is not None and x.get("seen_pos", 0) <= 60 and line.match(x.get("flight") or "")}
+                  o[m] = a
+              both = {**(o["lol"] if isinstance(o["lol"], dict) else {}), **(o["fi"] if isinstance(o["fi"], dict) else {})}
+              al = {**both, **(s if isinstance(s, dict) else {})}
+              print("MES", n, "| OpenSky", show(s), "| lol", show(o["lol"]), "| fi", show(o["fi"]), "| lol+fi", show(both), "| tout", show(al), flush=True)
+              time.sleep(4)
           P
