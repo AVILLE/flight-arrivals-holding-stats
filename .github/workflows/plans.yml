@@ -1,0 +1,31 @@
+# Plans d'aéroport d'OpenStreetMap, gardés dans la release « plans ».
+name: Plans
+on:
+  workflow_dispatch:
+    inputs:
+      terrains:
+        description: Codes OACI séparés par des espaces
+        required: true
+permissions:
+  contents: write
+concurrency: plans
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  plans:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          TERRAINS: ${{ inputs.terrains }}
+        run: |
+          [[ "$TERRAINS" =~ ^[A-Z0-9\ ]+$ ]]
+          python -m prepavol.plans $TERRAINS
+          gh release view plans >/dev/null 2>&1 || gh release create plans --latest=false --title "Plans d'aéroport" \
+            --notes "Extraits d'OpenStreetMap, © contributeurs OpenStreetMap, ODbL 1.0."
+          gh release upload plans plans/plan-*.json --clobber
