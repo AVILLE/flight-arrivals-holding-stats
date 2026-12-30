@@ -2,7 +2,9 @@
 
 site/index.html        la page (historique et direct)
 site/liste.json        terrains (avec leur lot), compagnies, jours couverts
-site/p/<lot>.json      {terrain: historique} ; un grand terrain seul, les petits groupés
+site/p/<lot>.json      {terrain: historique des arrivées} ; un grand terrain seul, les petits groupés
+site/q/<lot>.json      {terrain: départs}
+site/refs.json         temps d'approche et de roulage « fluides » par terrain et piste
 site/m/<OACI>.json     fond de carte
 site/terrains.json     aéroports du monde et pistes, pour le direct
 site/d/<OACI>.json     dernier relevé direct, fond compris (écrit par live.py)
@@ -23,7 +25,7 @@ from . import diversions, lightning, rain, routes
 from .airports import AirportIndex
 from .basemap import basemap
 from .ingest import read_day
-from .tracks import Extractor, stitch
+from .tracks import Extractor, references, stitch
 
 HERE = Path(__file__).parent
 ZONES = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat"
@@ -108,8 +110,8 @@ def airline_names(ref: Path):
 
 
 def all_arrivals(data: Path, idx, days):
-    """({terrain: lignes triées}, tous les vols), vols à cheval sur minuit recollés."""
-    ex, out, trips = Extractor(idx, tracked()), defaultdict(list), []
+    """({terrain: arrivées triées}, {terrain: départs triés}, tous les vols), vols à cheval sur minuit recollés."""
+    ex, out, gone, trips, open_ = Extractor(idx, tracked()), defaultdict(list), defaultdict(list), [], {}
     for d in sorted(days):
         day = read_day(data / "jours" / f"{d}.json.gz")
         prev = data / "jours" / f"{d - timedelta(days=1)}.json.gz"
@@ -120,6 +122,15 @@ def all_arrivals(data: Path, idx, days):
             if head and tail and head[0] == f[5]:
                 f[2], f[4] = f[2] or tail[0], tail[1]
             trips.append(f)
+        for f in day["flights"]:  # destination des départs de la veille encore en l'air à minuit
+            head, row = heads.get(f[0]), open_.get(f[0])
+            if head and row and head[0] == f[5]:
+                row[3], row[6] = f[3], round((f[5] - row[0]) / 60)
+        open_ = {}
+        for h, icao, t, row in day.get("departures", []):
+            gone[icao].append(row)
+            if h in day["tails"] and day["tails"][h][1] == t:
+                open_[h] = row
         for h, icao, t1, row in day["arrivals"]:
             head, tail = heads.get(h), tails.get(h)
             if head and tail and head[0] == t1:  # déjà en vol à minuit
@@ -127,9 +138,9 @@ def all_arrivals(data: Path, idx, days):
                 row = new[0][2] if new else row
                 row[3], row[6] = row[3] or tail[0] or "", round((t1 - tail[1]) / 60)
             out[icao].append(row)
-    for rows in out.values():
+    for rows in [*out.values(), *gone.values()]:
         rows.sort(key=lambda r: r[0])
-    return out, trips
+    return out, gone, trips
 
 
 def lost_flights(flights, prefixes, idx, ref, days):
@@ -145,21 +156,37 @@ def lost_flights(flights, prefixes, idx, ref, days):
     return out
 
 
+def in_lots(folder: Path, blobs):
+    """Écrit {terrain: JSON} en fichiers d'environ LOT octets. Renvoie {terrain: lot}."""
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    lots = []
+    for icao in sorted(blobs, key=lambda i: -len(blobs[i])):
+        lot = next((x for x in lots if x[0] + len(blobs[icao]) <= LOT), None)
+        if not lot:
+            lots.append(lot := [0, []])
+        lot[0] += len(blobs[icao])
+        lot[1].append(icao)
+    for n, (_, members) in enumerate(lots, 1):
+        (folder / f"{n:02d}.json").write_text("{" + ",".join(f'"{i}":{blobs[i]}' for i in members) + "}")
+    return {i: f"{n:02d}" for n, (_, members) in enumerate(lots, 1) for i in members}
+
+
 def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     ref = data / "ref"
     idx = AirportIndex(ref)
-    rows, trips = all_arrivals(data, idx, days)
+    rows, gone, trips = all_arrivals(data, idx, days)
     diverted = diversions.find(trips, {i: (a.lat, a.lon) for i, a in idx.by_icao.items()}, set(tracked()))
     zones = timezones(ref)
     lost = lost_flights(flights, prefixes, idx, ref, days)
-    wanted = [i for i in tracked() if rows.get(i) or lost.get(i)]
+    wanted = [i for i in tracked() if rows.get(i) or lost.get(i) or gone.get(i)]
     wx.prepare(wanted, days)
     wx.prepare_series(wanted, days)
     sky = rain.History(data / "pluie-4", offline)
     falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
     bolts = {d: lightning.day(data / "eclairs", d, [idx.by_icao[i] for i in wanted], offline) for d in sorted(days)}
     names, seen, cards = airline_names(ref), Counter(), {}
-    blobs = {}
+    blobs, leaving, refs = {}, {}, {}
     for icao in wanted:
         ap = idx.by_icao[icao]
         cards[icao] = [ap.iata, ap.name, ap.city.split(" (")[0], len(rows[icao])]
@@ -174,19 +201,13 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
         if flashes:
             one["bolt"] = zipped(flashes)
         blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
-    shutil.rmtree(site / "p", ignore_errors=True)
-    (site / "p").mkdir(parents=True)
-    lots = []
-    for icao in sorted(blobs, key=lambda i: -len(blobs[i])):
-        lot = next((x for x in lots if x[0] + len(blobs[icao]) <= LOT), None)
-        if not lot:
-            lots.append(lot := [0, []])
-        lot[0] += len(blobs[icao])
-        lot[1].append(icao)
-    for n, (_, members) in enumerate(lots, 1):
-        (site / "p" / f"{n:02d}.json").write_text("{" + ",".join(f'"{i}":{blobs[i]}' for i in members) + "}")
-        for i in members:
-            cards[i].append(f"{n:02d}")
+        leaving[icao] = json.dumps(gone[icao], ensure_ascii=False, separators=(",", ":"))
+        refs[icao] = references(rows[icao], gone[icao])
+    for i, lot in in_lots(site / "p", blobs).items():
+        cards[i].append(lot)
+    for i, lot in in_lots(site / "q", leaving).items():
+        cards[i] += [len(gone[i]), lot]
+    dump(site / "refs.json", refs)
     dump(site / "liste.json", {"built": datetime.now(timezone.utc).isoformat(timespec="minutes"),
                                "days": [d.isoformat() for d in sorted(days)], "company": prefixes[0],
                                "airlines": {c: names.get(c, "") for c, _ in seen.most_common()}, "airports": cards,

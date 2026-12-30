@@ -1,10 +1,14 @@
-"""Arrivées toutes compagnies : extraction d'une journée d'archive et format compact des trajectoires."""
-from math import cos, radians
+"""Arrivées et départs, toutes compagnies : extraction d'une journée d'archive et format compact des trajectoires."""
+import re
+from collections import defaultdict
+from math import atan2, cos, degrees, hypot, radians
 
 from .airports import angle, dist
 from .analyze import NM, analyze_docs, find_end, find_holds, ground, height, split_legs
 
 AIRLINE = "^[A-Z]{3}[0-9]"
+# Avions légers : écoles et aéro-clubs, dont les tours de piste ne sont pas des imprévus
+LIGHT = re.compile(r"(C[12]\d\d|C[TP]\w\w|P\d+|PA|DA|DR|SR2|BE[2-9]|B350|AC|TB|M20|LJ|H25|GA|R\d\d|EC|AS|H\d|S\d\d$|A1[0-7]9$|B4\d\d|PIVI|PC\d|BN2|C5\d\d|GLID)")
 RADIUS = 45  # NM autour du terrain conservés dans l'historique
 
 
@@ -62,6 +66,56 @@ def encode(path, base):
     return "".join(out).replace("\\", " ")  # évite l'échappement JSON
 
 
+def decode(s, base):
+    out, i, cur = [], 0, [0, 0, 0, 0]
+    s = s.replace(" ", "\\")
+    while i < len(s):
+        for k in range(4):
+            n = shift = 0
+            while True:
+                b = ord(s[i]) - 63
+                i += 1
+                n |= (b & 31) << shift
+                shift += 5
+                if b < 32:
+                    break
+            cur[k] += ~(n >> 1) if n & 1 else n >> 1
+        out.append((base + cur[0] * 2, cur[1] / 50, cur[2] / 50, cur[3] * 50))
+    return out
+
+
+def sector(path):
+    """Secteur d'entrée (0 à 7, de 45°, 0 = nord) au dernier passage des 40 NM, ou None."""
+    for (_, x0, y0, _), (_, x1, y1, _) in reversed(list(zip(path, path[1:]))):
+        a, b = hypot(x0, y0), hypot(x1, y1)
+        if a > 40 >= b:
+            k = (a - 40) / (a - b)
+            x, y = x0 + k * (x1 - x0), y0 + k * (y1 - y0)
+            return int((degrees(atan2(x, y)) + 360 + 22.5) % 360 // 45)
+    return None
+
+
+def direct_time(r):
+    """Minutes des 40 NM au toucher, tours d'attente déduits. r : ligne d'arrivée."""
+    lo = -60 * r[7]
+    return r[7] - sum(max(0, h[0] + h[1] - max(lo, h[0])) for h in r[8]) / 60
+
+
+def references(arrivals, departures, least=20):
+    """Temps « fluides » d'un terrain : 20e centile observé, par piste. Un vol est rallongé quand il dépasse
+    ce temps. Arrivées : {piste: [min par secteur d'entrée, 0 si trop peu de vols]} ; départs : {piste: min}."""
+    into, out = defaultdict(lambda: [[] for _ in range(8)]), defaultdict(list)
+    for r in arrivals:
+        if r[4] and r[7] and (s := sector(decode(r[10], r[0]))) is not None:
+            into[r[4]][s].append(direct_time(r))
+    for r in departures:
+        if r[4] and r[7]:
+            out[r[4]].append(r[7])
+    low = lambda v: round(sorted(v)[len(v) // 5], 1) if len(v) >= least else 0
+    return {"a": {k: v for k, x in sorted(into.items()) if any(v := [low(s) for s in x])},
+            "d": {k: low(x) for k, x in sorted(out.items()) if low(x)}}
+
+
 def hold_row(h, base):
     return [round(h["start"] - base), round(h["end"] - h["start"]), h["turns"], int(h["dir"] == "droite"),
             *map(round, h["alt"]), h["lat"], h["lon"]]
@@ -82,8 +136,38 @@ def flight_row(f, pts, ap, since=0, radius=RADIUS):
                holds, f["ga"], path)
 
 
+def departure_path(pts, ap, start, radius=RADIUS):
+    """Points [t, x, y, ft] depuis `start` jusqu'à la sortie du rayon."""
+    k, out = cos(radians(ap.lat)) * 60, []
+    for p in pts:
+        if p[0] < start or height(p) is None:
+            continue
+        if dist(p[1], p[2], ap.lat, ap.lon) > radius * NM or p[0] > start + 6 * 3600:
+            break
+        if not out or p[0] - out[-1][0] >= 6 or not ground(p) and not out[-1][3]:
+            out.append((p[0], angle(p[2], ap.lon) * k, (p[1] - ap.lat) * 60,
+                        0 if ground(p) else max(50, height(p) - ap.elev)))
+    n = sum(not h for *_, h in out)  # tracé plus fin au sol, pour suivre les voies de circulation
+    return simplify(out[:n], 0.04) + simplify(out[n:])
+
+
+def departure_row(f, pts, ap, radius=RADIUS):
+    """[envol, indicatif, type, destination, piste, sûre, durée du vol, roulage (min), arrêts [[début, durée]],
+    1 décollage interrompu + 2 retour au terrain, trajectoire], instants relatifs à l'envol."""
+    t, x = f["t0"], f["out"]
+    taxi = x["taxi"]
+    # Retour au terrain : avion de ligne revenu en moins de 2 h sans s'éloigner de plus de 100 NM. Au-delà,
+    # c'est plutôt une escale que les récepteurs n'ont pas vue.
+    back = f["arr"] == ap.icao and 360 < f["t1"] - t < 7200 and not LIGHT.match(f["type"] or "C172") and all(
+        dist(p[1], p[2], ap.lat, ap.lon) < 100 * NM for p in pts if t <= p[0] <= f["t1"])
+    return [t, f["cs"], f["type"] or "", f["arr"] or "", x["rwy"] or "", int(x["sure"]),
+            round((f["t1"] - t) / 60) if f["arr"] else 0, round((t - taxi["off"]) / 60, 1) if taxi else 0,
+            [[a - t, b - a] for a, b in taxi["stops"]] if taxi else [], (taxi["rto"] if taxi else 0) + 2 * back,
+            encode(departure_path(pts, ap, taxi["off"] if taxi else t - 90, radius), t)]
+
+
 class Extractor:
-    """Tire d'une trace quotidienne les arrivées sur les terrains suivis."""
+    """Tire d'une trace quotidienne les arrivées et départs des terrains suivis."""
 
     def __init__(self, idx, wanted):
         self.idx, self.wanted = idx, wanted
@@ -98,9 +182,9 @@ class Extractor:
         return any((p[3] == "ground" or (p[3] or 99999) < 12000) and (int(p[1] * 5), int(p[2] * 5)) in self.cells
                    for p in doc["trace"] if p[1] is not None)
 
-    def analyze(self, docs):
+    def analyze(self, docs, since=0):
         doc = {**docs[-1], "trace": sorted((p for d in docs for p in d["trace"] if p[1] is not None), key=lambda p: p[0])}
-        return doc, analyze_docs([doc], self.idx, AIRLINE, self.wanted)
+        return doc, analyze_docs([doc], self.idx, AIRLINE, self.wanted, since)
 
     def flights(self, docs, done=None):
         doc, flights = done or self.analyze(docs)
@@ -109,6 +193,10 @@ class Extractor:
             if f["arr"] in self.wanted and not f.get("inferred") and f.get("ga") is not None:
                 out.append((f["arr"], f["t1"], flight_row(f, doc["trace"], self.idx.by_icao[f["arr"]])))
         return out
+
+    def departures(self, done):
+        doc, flights = done
+        return [(f["dep"], f["t0"], departure_row(f, doc["trace"], self.idx.by_icao[f["dep"]])) for f in flights if f.get("out")]
 
     def journey(self, doc, f):
         """[indicatif, départ, arrivée, t0, t1, détour] ; détour = trajectoire et attentes d'un vol
@@ -128,14 +216,14 @@ class Extractor:
         return [f["cs"], f["dep"], f["arr"], f["t0"], f["t1"], detour]
 
     def day(self, doc, start):
-        """(arrivées, tête, queue, tous les vols). La tête et la queue servent à recoller un vol coupé par minuit :
+        """(arrivées, tête, queue, tous les vols, départs). La tête et la queue servent à recoller un vol coupé par minuit :
         queue = origine et dernière heure du vol en cours à la fin du jour ; tête = heure du premier
         atterrissage d'un avion déjà en vol à minuit, avec sa trajectoire s'il est arrivé avant 1 h 30."""
         pts, head, tail = [p for p in doc["trace"] if height(p) is not None], None, None
         if not pts:
-            return [], None, None, []
-        done = self.analyze([doc])
-        got = self.flights(None, done) if self.useful(doc) else []
+            return [], None, None, [], []
+        done, useful = self.analyze([doc], start), self.useful(doc)
+        got, gone = (self.flights(None, done), self.departures(done)) if useful else ([], [])
         if got and pts[0][3] != "ground" and height(pts[0]) > 1500 and pts[0][0] < start + 7200:
             t1 = min(t for _, t, _ in got)
             head = [t1, [p for p in pts if p[0] <= t1 + 60] if t1 < start + 5400 else None]
@@ -144,7 +232,7 @@ class Extractor:
             dep = find_end(pts, i, len(pts) - 1, self.idx, False)[0]
             tail = [dep and dep.icao, round(pts[i][0]), doc["type"],
                     thin([p for p in pts[i:] if p[0] > start + 86400 - 3600])]
-        return got, head, tail, [self.journey(done[0], f) for f in done[1] if f["arr"] and not f.get("inferred")]
+        return got, head, tail, [self.journey(done[0], f) for f in done[1] if f["arr"] and not f.get("inferred")], gone
 
 
 def thin(pts):

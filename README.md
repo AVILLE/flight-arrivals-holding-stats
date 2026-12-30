@@ -1,8 +1,11 @@
 # Flight arrivals & holding statistics (Prépa vol)
 
-Carte animée des arrivées sur un terrain, toutes compagnies ou une seule. Par défaut, les 3 dernières heures ; sinon, n'importe quelle période des 14 derniers jours sur 142 terrains, en heure UTC ou locale.
+Carte animée des arrivées ou des départs d'un terrain, toutes compagnies ou une seule. Par défaut, les 3 dernières heures ; sinon, n'importe quelle période des 14 derniers jours sur 142 terrains, en heure UTC ou locale.
 
 Sur la carte : trajectoires, circuits d'attente et leur durée, déroutements probables, pluie. En dessous : pistes, répartition heure par heure, attentes avec METAR et TAF disponible au départ, remises de gaz, liste des arrivées.
+
+- **Approches rallongées** : temps entre 40 NM et le toucher, tours d'attente déduits, comparé au 20e centile observé pour la même piste et le même secteur d'arrivée.
+- **Départs** : pistes, roulage du départ du poste à l'envol, temps à l'arrêt pendant ce roulage, comparaison au 20e centile de la piste. Un roulage n'est donné que si l'avion a été vu quitter son poste, ce qui dépend des récepteurs proches du terrain.
 
 Aide à la préparation sans valeur réglementaire : ne remplace ni dossier de vol, ni NOTAM, ni ATIS.
 
@@ -20,7 +23,7 @@ python -m unittest discover tests
 
 Le bouton Actualiser du direct exige le serveur : adsb.lol n'accepte pas les appels venant d'une page web. Sans serveur, la page affiche le dernier relevé enregistré.
 
-Première construction : 15 archives de 3,5 Go lues en flux, environ 4 min chacune sur 4 cœurs. Ensuite, une seule par jour. Le cache `data/` pèse environ 25 Mo par jour, le site environ 110 Mo.
+Première construction : 15 archives de 3,5 Go lues en flux, environ 4 min chacune sur 4 cœurs. Ensuite, une seule par jour. Le cache `data/` pèse environ 40 Mo par jour, le site environ 250 Mo.
 
 Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste relance le traitement des archives.
 

@@ -210,14 +210,116 @@ def find_go_arounds(pts, i0, i1, ap):
     return out
 
 
+def takeoff_runway(pts, i0, i1, ap):
+    """Piste de décollage : roulement rapide et première minute de vol alignés avec elle. (piste, sûre) ou None."""
+    near, j = [], i0 - 1
+    while j >= 0 and ground(pts[j]) and pts[i0][T] - pts[j][T] < 60:
+        if (pts[j][GS] or 0) > 40:
+            near.append(pts[j])
+        j -= 1
+    j = i0
+    while j <= i1 and pts[j][T] - pts[i0][T] < 60:
+        if height(pts[j]) is not None and height(pts[j]) - ap.elev < 3000:
+            near.append(pts[j])
+        j += 1
+    best = None
+    for rw in ap.runways:
+        aligned = []
+        for p in near:
+            along, cross = rw.project(p[LAT], p[LON])
+            beyond = max(0, along - rw.length)
+            if p[TRK] is None or not -200 < along or beyond > 9000 or abs(angle(p[TRK], rw.hdg)) > 12:
+                continue
+            if abs(cross) < 70 + beyond * 0.06:
+                aligned.append((beyond, abs(cross), 0 if ground(p) else height(p) - ap.elev))
+        if len(aligned) < 2:
+            continue
+        aligned.sort()
+        six = aligned[:6]
+        score = sum(c for _, c, _ in six) / len(six) + six[0][0] * 0.02
+        if best is None or score < best[0]:
+            best = (score, rw, min(h for *_, h in six) < 600)
+    return best and best[1:]
+
+
+def taxi_out(pts, i0, ap, since=0):
+    """Roulage avant l'envol pts[i0] : {"off": départ du parking, "stops": [[début, fin] des arrêts], "rto": décollage
+    interrompu}, ou None si le départ du parking n'a pas été vu. `since` : début de la trace, si elle est coupée.
+
+    Le parking est le lieu du plus long arrêt depuis l'atterrissage précédent ou l'allumage du transpondeur.
+    Un arrêt à moins de 300 m de lui (repoussage, mise en route) n'est pas compté comme attente."""
+    a = i0
+    while a > 0 and ground(pts[a - 1]) and pts[a][T] - pts[a - 1][T] < 900:
+        a -= 1
+    g = pts[a:i0]
+    if len(g) < 8 or pts[i0][T] - g[-1][T] > 120:
+        return None
+    far = lambda p, q: dist(p[LAT], p[LON], q[LAT], q[LON])
+    # Arrêts : suites de points restant à moins de 40 m du premier.
+    stops, i = [], 0
+    while i < len(g):
+        j = i
+        while j + 1 < len(g) and far(g[i], g[j + 1]) < 40:
+            j += 1
+        if j > i:
+            stops.append((g[j][T] - g[i][T], i, j))
+        i = j + 1
+    landed = a > 0 and not ground(pts[a - 1]) and g[0][T] - pts[a - 1][T] < 900
+    if landed:  # escale entière dans la trace : le parking est l'arrêt le plus long, 15 min au moins
+        long = max(stops, default=(0, 0, 0))
+        if long[0] < 900:
+            return None
+        k = long[2]
+    else:  # trace commencée au sol : à l'arrêt ou en repoussage lent, sinon l'avion roulait déjà
+        first = stops[0] if stops and stops[0][1] == 0 else (0, 0, 0)
+        if first[0] < (900 if g[0][T] - since < 600 else 20):
+            return None
+        k = first[2]
+    # Plus de 90 min immobile ailleurs : autre poste de stationnement, pas une attente au roulage.
+    # Plus de 15 min tout près (moins de 60 m) ou 30 min à moins de 300 m : l'avion n'était pas vraiment parti.
+    k = max([k] + [j for d, i, j in stops if i > k and (d > 5400 or d > 900 and far(g[k], g[i]) < 60
+                                                        or d > 1800 and far(g[k], g[i]) < 300)])
+    # Vu pour la première fois au bord de la piste : c'est un point d'attente, pas le parking.
+    for rw in ap.runways[::2]:
+        along, cross = rw.project(g[k][LAT], g[k][LON])
+        if -300 < along < rw.length + 300 and abs(cross) < 200:
+            return None
+    stand, off = g[k], g[k][T]
+    # Trou de réception : 5 min et 1 km, ou une demi-heure sans nouvelles.
+    if any(q[T] - p[T] > 300 and far(p, q) > 1000 or q[T] - p[T] > 1800 for p, q in zip(g[k:], g[k + 1:] + [pts[i0]])):
+        return None
+    halts, rto = [], 0
+    for p, q in zip(g[k:], g[k + 1:]):
+        d = q[T] - p[T]
+        if far(stand, p) > 300 and d > 0 and far(p, q) / d < 1.5:  # moins de 3 kt
+            if halts and p[T] - halts[-1][1] < 15:
+                halts[-1][1] = round(q[T])
+            else:
+                halts.append([round(p[T]), round(q[T])])
+    fast = [p[T] for p in g[k:] if (p[GS] or 0) > 80]
+    if fast and pts[i0][T] - fast[0] > 180:
+        rto = 1
+    total = pts[i0][T] - off
+    return {"off": round(off), "stops": [h for h in halts if h[1] - h[0] >= 30], "rto": rto} if 120 < total < 6 * 3600 else None
+
+
+def find_departure(pts, i0, i1, ap, since=0):
+    """Départ de `ap` à l'envol pts[i0], ou None si la trace commence en descente (arrivée retrouvée tardivement)."""
+    hs = [height(q) for q in pts[i0:i1 + 1] if not ground(q) and height(q) is not None and q[T] - pts[i0][T] <= 90]
+    if len(hs) > 1 and hs[-1] < hs[0] - 200:
+        return None
+    rw, taxi = takeoff_runway(pts, i0, i1, ap), taxi_out(pts, i0, ap, since)
+    return {"rwy": rw and rw[0].ident, "sure": bool(rw and rw[1]), "taxi": taxi}
+
+
 def analyze_aircraft(files, idx, prefixes):
     docs = [json.loads(gzip.decompress(Path(f).read_bytes())) for f in files]
     return analyze_docs(docs, idx, "^(?:" + "|".join(prefixes) + r")\d")
 
 
-def analyze_docs(docs, idx, callsign, wanted=None):
+def analyze_docs(docs, idx, callsign, wanted=None, since=0):
     """Vols d'un avion (traces compactes d'un ou plusieurs jours) dont l'indicatif correspond.
-    `wanted` limite le calcul des attentes et remises de gaz à ces terrains."""
+    `wanted` limite le calcul des attentes, remises de gaz et roulages à ces terrains ; `since` : début des traces."""
     pts, meta = [], {}
     for d in docs:
         meta = d
@@ -254,6 +356,8 @@ def analyze_docs(docs, idx, callsign, wanted=None):
             f["holds"] = find_holds(pts, j0, i1, arr)
         else:
             f["holds"] = []
+        if dep and wanted is not None and dep.icao in wanted:
+            f["out"] = find_departure(pts, i0, i1, dep, since)
         flights.append(f)
     # Hors couverture au sol, un aéroport se déduit du vol voisin du même avion.
     for a, b in zip(flights, flights[1:]):

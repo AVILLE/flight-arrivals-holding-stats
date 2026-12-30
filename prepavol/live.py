@@ -37,7 +37,7 @@ from .airports import AirportIndex, angle, bearing, dist
 from .analyze import NM, analyze_docs, find_holds
 from .build import airport_card, background, dump, static, timezones
 from .ingest import compact
-from .tracks import AIRLINE, arrival_path, flight_row, row
+from .tracks import AIRLINE, arrival_path, departure_row, flight_row, row
 from .weather import Unavailable, Weather
 
 API = "https://api.adsb.lol"
@@ -228,7 +228,7 @@ def survey(ap, idx, limit, now):
             holding.append((a, h))
         if h or final:
             tracks[a["hex"]] = (a, d, next((f[0] for f in finals if f[2] == a["cs"]), None))
-    flights = [f for d in docs[len(first):] if d for f in analyze_docs([d], idx, AIRLINE)]
+    flights = [f for d in docs[len(first):] if d for f in analyze_docs([d], idx, AIRLINE, {ap.icao})]
     return {"finals": finals, "holding": holding, "checked": checked, "inbound": len(inbound),
             "flights": flights, "tracks": tracks, "docs": {d["icao"]: d for d in docs if d}, "missed": sum(d is None for d in docs) + max(0, skipped),
             "why": ", ".join(f"{k} : {n}" for k, n in why.most_common()),
@@ -257,7 +257,9 @@ def direct_file(ap, st, found, hours, now, wx, lines):
             path.append((now, angle(a["lon"], ap.lon) * cos(radians(ap.lat)) * 60, (a["lat"] - ap.lat) * 60,
                          max(50, alt - ap.elev)))
         rows.append(row(a["cs"], a.get("t"), None, rwy, True, None, 0, None, holds, [], path, now))
-    return {"ap": airport_card(ap), "t0": round(since), "t1": round(now), "f": sorted(rows, key=lambda x: x[0]),
+    gone = {f["cs"]: departure_row(f, st["docs"][f["hex"]]["trace"], ap, RADIUS) for f in st["flights"]
+            if f.get("out") and f["dep"] == ap.icao and since <= f["t0"] <= now}
+    return {"o": sorted(gone.values(), key=lambda x: x[0]), "ap": airport_card(ap), "t0": round(since), "t1": round(now), "f": sorted(rows, key=lambda x: x[0]),
             "metar": wx["metar_t"], "taf": [[round(since), "\n".join(wx["taf"])]] if wx["taf"] else [], "lost": [], "missed": st["missed"], "why": st["why"], "seen": st["seen"],
             "now": [re.sub(r"^- |\*\*", "", x) for x in lines]}
 

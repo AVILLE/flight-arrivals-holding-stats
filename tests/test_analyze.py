@@ -9,12 +9,12 @@ from unittest import mock
 
 from prepavol import ingest, lightning, live, rain
 from prepavol.airports import Airport, Runway
-from prepavol.analyze import NM, climbing_out, find_go_arounds, find_holds, match_runway, split_legs
+from prepavol.analyze import NM, climbing_out, find_departure, find_go_arounds, find_holds, match_runway, split_legs
 from prepavol.basemap import _clip_ring, _shifts
 from prepavol.build import thin_days
 from prepavol.diversions import find
 from prepavol.live import current_holds, on_final
-from prepavol.tracks import arrival_path, encode, simplify, thin
+from prepavol.tracks import arrival_path, departure_row, encode, references, simplify, thin
 from prepavol.weather import Weather
 
 
@@ -98,6 +98,61 @@ class Arrivals(unittest.TestCase):
         c = fly([(300, 0, 0)], alt=35000)
         d = fly([(300, 0, 0)], alt=35000, t=c[-1][0] + 9000, lon=20)
         self.assertEqual(len(split_legs(c + d)), 1)
+
+
+def ground_run(steps, x=-3000.0, y=-600.0, t=0):
+    """Roulage : steps = (durée s, vitesse est m/s, vitesse nord m/s), puis décollage en 09R."""
+    pts, k = [], 1 / 111195
+    for dur, vx, vy in steps:
+        for _ in range(int(dur / 10)):
+            t, x, y = t + 10, x + vx * 10, y + vy * 10
+            pts.append([t, y * k, x * k, "ground", math.hypot(vx, vy) * 1.944, 90.0, 0, "AFR1", None])
+    n = len(pts)
+    for i in range(1, 40):
+        pts.append([t + 5 * i, y * k, (x + 75 * 5 * i) * k, 100 * i, 150, 90.0, 0, "AFR1", 100 * i])
+    return pts, n
+
+
+class Departs(unittest.TestCase):
+    # Au poste 10 min, repoussage et mise en route 3 min, roulage, 8 min d'arrêt en file, alignement, décollage.
+    STEPS = [(600, 0, 0), (60, 0, -1), (120, 0, 0), (200, 8, 0), (480, 0, 0), (100, 10, 0), (110, 0, 6), (40, 50, 0)]
+
+    def test_roulage(self):
+        pts, i0 = ground_run(self.STEPS)
+        d = find_departure(pts, i0, len(pts) - 1, airport(), since=-9999)
+        self.assertEqual(d["rwy"], "09R")
+        self.assertAlmostEqual((pts[i0][0] - d["taxi"]["off"]) / 60, 18.5, delta=1)  # du poste à l'envol
+        self.assertEqual(len(d["taxi"]["stops"]), 1)  # la mise en route n'est pas une attente
+        a, b = d["taxi"]["stops"][0]
+        self.assertAlmostEqual(b - a, 480, delta=20)
+        self.assertEqual(d["taxi"]["rto"], 0)
+        f = {"cs": "AFR1", "type": "A320", "arr": None, "t0": pts[i0][0], "t1": pts[-1][0], "out": d}
+        self.assertAlmostEqual(departure_row(f, pts, airport())[7], 18.5, delta=1)
+
+    def test_decollage_interrompu(self):
+        steps = self.STEPS[:4] + [(30, 50, 0), (60, 5, 0), (300, 0, 0)] + self.STEPS[5:]
+        pts, i0 = ground_run(steps, x=-6000)
+        self.assertEqual(find_departure(pts, i0, len(pts) - 1, airport(), since=-9999)["taxi"]["rto"], 1)
+
+    def test_roulage_non_vu(self):
+        for steps in (self.STEPS[3:], self.STEPS[5:], [(300, 0, 0)] + self.STEPS[-1:]):
+            pts, i0 = ground_run(steps, y=-100 if len(steps) == 2 else -660)
+            self.assertIsNone(find_departure(pts, i0, len(pts) - 1, airport(), since=-9999)["taxi"])
+
+    def test_coupure_de_minuit(self):
+        pts, i0 = ground_run([(120, 0, 0)] + self.STEPS[3:])  # à l'arrêt en file quand la journée commence
+        self.assertIsNone(find_departure(pts, i0, len(pts) - 1, airport(), since=0)["taxi"])
+
+    def test_descente(self):
+        pts = fly([(200, 0, -20)])
+        self.assertIsNone(find_departure(pts, 0, len(pts) - 1, airport()))
+
+    def test_references(self):
+        path = encode([(0, 0, 50, 9000), (300, 0, 30, 6000), (1200, 0, 0, 0)], 1200)  # par le nord
+        rows = [[1200, "AFR1", "", "", "09R", 1, 0, 10 + i, [], [], path] for i in range(25)]
+        rows[0][8] = [[-300, 120, 1, 1, 9000, 8000, 0, 0]]  # 2 min d'attente déduites
+        out = [[0, "AFR1", "", "", "09R", 1, 0, 12 + i, [], 0, ""] for i in range(25)] + [[0, "AFR2", "", "", "27L", 1, 0, 9, [], 0, ""]]
+        self.assertEqual(references(rows, out), {"a": {"09R": [15, 0, 0, 0, 0, 0, 0, 0]}, "d": {"09R": 17}})
 
 
 class Direct(unittest.TestCase):

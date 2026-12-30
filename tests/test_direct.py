@@ -7,7 +7,7 @@ from pathlib import Path
 
 from prepavol.analyze import analyze_docs
 from prepavol.build import world
-from prepavol.tracks import AIRLINE
+from prepavol.tracks import AIRLINE, departure_row
 from tests.test_analyze import LAP, airport, fly
 
 
@@ -15,7 +15,9 @@ def python_rows(doc, idx):
     return [[f["cs"], f["dep"], f["arr"], f["rwy"], f["t0"], f["t1"], f.get("tma") or 0, f["q"] == "sure",
              bool(f.get("inferred")),
              [[h["start"], h["end"], h["turns"], h["dir"] == "droite", *h["alt"], h["nm"]] for h in f["holds"]],
-             [[g["t"], g["agl"], g["rwy"]] for g in f.get("ga", [])]] for f in analyze_docs([doc], idx, AIRLINE)]
+             [[g["t"], g["agl"], g["rwy"]] for g in f.get("ga", [])],
+             departure_row(f, sorted((p for p in doc["trace"] if p[1] is not None), key=lambda p: p[0]), idx.by_icao[f["dep"]])[:10]
+             if f.get("out") else None] for f in analyze_docs([doc], idx, AIRLINE, set(idx.by_icao))]
 
 
 def javascript_rows(docs, idx):
