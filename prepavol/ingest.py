@@ -15,6 +15,7 @@ import tarfile
 import time
 import urllib.error
 import urllib.request
+import zlib
 from collections import deque
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
@@ -145,10 +146,14 @@ def _init(ref_dir, wanted):
 
 
 def _work(batch, company, start):
-    """Pour chaque avion : (hex, trace compacte si compagnie suivie, arrivées, tête, queue, vols, départs)."""
-    out = []
+    """([(hex, trace compacte si compagnie suivie, arrivées, tête, queue, vols, départs)], nombre de fichiers abîmés)."""
+    out, broken = [], 0
     for name, raw in batch:
-        c = compact(raw, ANY_AIRLINE)
+        try:
+            c = compact(raw, ANY_AIRLINE)
+        except (zlib.error, EOFError, OSError, ValueError, KeyError):
+            broken += 1  # un avion illisible ne doit pas faire perdre la journée
+            continue
         if not c:
             continue
         doc = json.loads(c)
@@ -156,7 +161,7 @@ def _work(batch, company, start):
         got, head, tail, trips, gone = _ex.day(doc, start)
         if mine or got or tail or trips or gone:
             out.append((name, gzip.compress(c, 6) if mine else None, got, head, tail, trips, gone))
-    return out
+    return out, broken
 
 
 def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
@@ -178,14 +183,16 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
     tmp.mkdir(parents=True)
     all_out.parent.mkdir(parents=True, exist_ok=True)
     start = calendar.timegm(day.timetuple())
-    seen = kept = 0
+    seen = kept = broken = 0
     arrivals, departures, flights, heads, tails = [], [], [], {}, {}
     pending = deque()
 
     def drain(limit):
-        nonlocal kept
+        nonlocal kept, broken
         while len(pending) > limit:
-            for name, c, got, head, tail, trips, gone in pending.popleft().result():
+            rows, bad = pending.popleft().result()
+            broken += bad
+            for name, c, got, head, tail, trips, gone in rows:
                 if c:
                     (tmp / f"{name}.json.gz").write_bytes(c)
                     kept += 1
@@ -217,6 +224,8 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
         drain(0)
     if seen < 1000:
         raise RuntimeError(f"archive {day} anormalement petite ({seen} avions)")
+    if broken > seen / 100:
+        raise RuntimeError(f"archive {day} abîmée ({broken} avions illisibles sur {seen})")
     blob = json.dumps({"wanted": key, "arrivals": arrivals, "departures": departures, "flights": flights, "heads": heads, "tails": tails}, separators=(",", ":"))
     part = all_out.with_suffix(f".{os.getpid()}")
     part.write_bytes(gzip.compress(blob.encode(), 5))
@@ -225,7 +234,7 @@ def ingest_day(day: date, prefixes, wanted, data: Path, workers=4) -> str:
         shutil.rmtree(tmp)
     else:
         tmp.rename(out)
-    return f"{kept} avions de la compagnie, {len(arrivals)} arrivées et {len(departures)} départs toutes compagnies"
+    return f"{kept} avions de la compagnie, {len(arrivals)} arrivées et {len(departures)} départs toutes compagnies" + (f", {broken} avions illisibles" if broken else "")
 
 
 def read_day(path: Path):

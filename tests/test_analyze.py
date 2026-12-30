@@ -351,6 +351,14 @@ class Secours(unittest.TestCase):
         self.assertEqual(thin_days(rows, days), [[t0 + 2 * 86400, 40, 100]])
 
 
+class Archive(unittest.TestCase):
+    def test_avion_illisible(self):
+        with mock.patch.object(ingest, "_ex", mock.Mock(day=lambda doc, start: ([], None, None, [1], []))):
+            good = b'{"icao":"abc123","timestamp":0,"trace":[[1,2,3,4,5,6,0,0,{"flight":"AFR1"}]]}'
+            rows, broken = ingest._work([("a", b"\x1f\x8b" + b"x" * 40), ("b", good[:-3]), ("c", good)], {"XXX"}, 0)
+        self.assertEqual(([r[0] for r in rows], broken), (["c"], 2))
+
+
 class Meteo(unittest.TestCase):
     def test_serie_taf(self):
         with tempfile.TemporaryDirectory() as d:
