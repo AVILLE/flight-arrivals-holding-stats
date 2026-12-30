@@ -101,7 +101,12 @@ def direct_time(r):
     return r[7] - sum(max(0, h[0] + h[1] - max(lo, h[0])) for h in r[8]) / 60
 
 
-def references(arrivals, departures, least=20):
+def low(v):
+    """Temps fluide : 20e centile, 0 si moins de 20 vols."""
+    return round(sorted(v)[len(v) // 5], 1) if len(v) >= 20 else 0
+
+
+def references(arrivals, departures):
     """Temps « fluides » d'un terrain : 20e centile observé, par piste. Un vol est rallongé quand il dépasse
     ce temps. Arrivées : {piste: [min par secteur d'entrée, 0 si trop peu de vols]} ; départs : {piste: min}."""
     into, out = defaultdict(lambda: [[] for _ in range(8)]), defaultdict(list)
@@ -111,7 +116,6 @@ def references(arrivals, departures, least=20):
     for r in departures:
         if r[4] and r[7]:
             out[r[4]].append(r[7])
-    low = lambda v: round(sorted(v)[len(v) // 5], 1) if len(v) >= least else 0
     return {"a": {k: v for k, x in sorted(into.items()) if any(v := [low(s) for s in x])},
             "d": {k: low(x) for k, x in sorted(out.items()) if low(x)}}
 

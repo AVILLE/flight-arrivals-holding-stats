@@ -11,7 +11,7 @@ Aide à la préparation sans valeur réglementaire : ne remplace ni dossier de v
 
 ## Utilisation
 
-Python 3.12 ou plus. `pip install numpy pillow h5py` ajoute le calque radar ; le reste n'a aucune dépendance.
+Python 3.12 ou plus. `pip install numpy pillow h5py` ajoute le calque radar, `tzdata` les fuseaux horaires des statistiques si le système ne les a pas ; le reste n'a aucune dépendance.
 
 ```
 python -m prepavol                        # construit l'historique (30 jours) dans site/
@@ -31,6 +31,8 @@ Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste rela
 
 - **Mise à jour** : chaque jour, reconstruit la page et la publie sur GitHub Pages (à activer une fois : Settings > Pages > Source : GitHub Actions). Inutile d'augmenter la fréquence, adsb.lol publie une archive par jour, le lendemain vers 03:30 UTC.
 - **Direct** : Actions > Direct > Run workflow, connecté à GitHub. Ajoute le relevé à la page publiée en 2 à 4 min ; le lien est dans le résumé. Seules les personnes ayant les droits d'écriture peuvent le lancer.
+
+- **Statistiques** : à lancer une fois (Actions > Statistiques > Run workflow) pour remplir l'année passée. Lit une archive par jour, n'en garde qu'un résumé d'environ 0,5 Mo dans la release « stats », et reprend là où il s'est arrêté si on le relance. La mise à jour quotidienne ajoute ensuite chaque nouveau jour.
 
 ## Quota du direct
 

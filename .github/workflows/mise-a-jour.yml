@@ -7,7 +7,7 @@ on:
     - cron: "17 5 * * *"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write  # résumés du jour ajoutés à la release « stats »
   pages: write
   id-token: write
 concurrency: mise-a-jour
@@ -25,9 +25,26 @@ jobs:
           path: data
           key: donnees-v2-${{ github.run_id }}
           restore-keys: donnees-v2-
-      - run: pip install -q numpy pillow h5py
+      - run: pip install -q numpy pillow h5py tzdata
       - run: python -m unittest discover tests
       - run: python -m prepavol --jours 30
+      # Statistiques sur un an : ajoute les jours nouveaux, refait le bilan de leurs mois. Un échec ne bloque pas la page.
+      - continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view stats --json assets -q '.assets[].name' > noms.txt
+          python -m prepavol.stats cache --sortie neufs
+          mkdir -p res
+          for f in neufs/*.json.gz; do
+            n=$(basename "$f")
+            grep -qx "$n" noms.txt || { gh release upload stats "$f"; echo "${n:7:7}" >> mois.txt; }
+          done
+          for m in $(sort -u mois.txt 2>/dev/null); do gh release download stats -p "resume-$m-*.json.gz" -D res; done
+          python -m prepavol.stats mois res
+          ls res/mois-*.json >/dev/null 2>&1 && gh release upload stats res/mois-*.json --clobber
+          gh release download stats -p 'mois-*.json' -D bilans
+          python -m prepavol.stats site bilans
       - uses: actions/cache/save@v4
         if: always()
         with:

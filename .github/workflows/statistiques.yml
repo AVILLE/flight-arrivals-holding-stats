@@ -1,0 +1,90 @@
+# Remplit les statistiques sur un an : une archive de 1 à 4 Go lue par jour d'historique, environ 11 min chacune.
+# Une année : 22 tâches de 15 jours, 6 à la fois, environ 11 h. Relancer ne refait que les jours manquants.
+name: Statistiques
+on:
+  workflow_dispatch:
+    inputs:
+      debut:
+        description: Premier mois (AAAA-MM)
+        required: true
+      fin:
+        description: Dernier mois (AAAA-MM)
+        required: true
+permissions:
+  contents: write
+concurrency: statistiques
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+jobs:
+  preparer:
+    runs-on: ubuntu-latest
+    outputs:
+      lots: ${{ steps.lots.outputs.lots }}
+    steps:
+      - run: |
+          gh release view stats >/dev/null 2>&1 || gh release create stats --latest=false --title "Statistiques" \
+            --notes "Résumés quotidiens et bilans mensuels, calculés d'après les archives adsb.lol (ODbL 1.0)."
+      - id: lots
+        env:
+          DEBUT: ${{ inputs.debut }}
+          FIN: ${{ inputs.fin }}
+        run: |
+          python3 - <<'P' >> "$GITHUB_OUTPUT"
+          import calendar, json, os
+          from datetime import date, datetime, timedelta, timezone
+          y, m = map(int, os.environ["DEBUT"].split("-"))
+          end = tuple(map(int, os.environ["FIN"].split("-")))
+          last, lots = datetime.now(timezone.utc).date() - timedelta(days=2), []
+          while (y, m) <= end:
+              n = calendar.monthrange(y, m)[1]
+              for a, b in ((1, 15), (16, n)):
+                  a, b = date(y, m, a), min(date(y, m, b), last)
+                  if a <= b:
+                      lots.append(f"{a} {b}")
+              y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+          print("lots=" + json.dumps(lots))
+          P
+  lire:
+    needs: preparer
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        lot: ${{ fromJson(needs.preparer.outputs.lots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q tzdata
+      - env:
+          LOT: ${{ matrix.lot }}
+        run: |
+          read -r d fin <<< "$LOT"
+          gh release view stats --json assets -q '.assets[].name' > noms.txt
+          while [[ ! "$d" > "$fin" ]]; do
+            n="resume-$d.json.gz"
+            if ! grep -qx "$n" noms.txt; then
+              python -m prepavol.stats jours "$d" "$d" --sortie res || echo "::warning::$d en échec"
+              if [ -f "res/$n" ]; then gh release upload stats "res/$n" --clobber; fi
+            fi
+            d=$(date -u -d "$d + 1 day" +%F)
+          done
+  bilan:
+    needs: lire
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q tzdata
+      - run: |
+          gh release download stats -p 'resume-*.json.gz' -D res
+          python -m prepavol.stats mois res
+          gh release upload stats res/mois-*.json --clobber
