@@ -35,7 +35,7 @@ from pathlib import Path
 from . import airports, lightning, rain
 from .airports import AirportIndex, angle, bearing, dist
 from .analyze import NM, analyze_docs, find_holds
-from .build import airport_card, background, dump, static, timezones
+from .build import airport_card, background, dump, plans, static, timezones
 from .ingest import compact
 from .tracks import AIRLINE, arrival_path, departure_row, flight_row, row
 from .weather import Unavailable, Weather
@@ -379,6 +379,7 @@ def refresh_list(site: Path, card):
     d = json.loads(f.read_text()) if f.exists() else {"built": "", "days": [], "company": "", "airlines": {}, "airports": {}}
     d["airports"].setdefault(card["icao"], [card["iata"], card["name"], card["city"], 0])
     d["direct"] = sorted(x.stem for x in (site / "d").glob("*.json"))
+    d["plans"] = plans(site)
     dump(f, d)
     return d
 

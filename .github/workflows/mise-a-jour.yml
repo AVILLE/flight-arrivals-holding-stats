@@ -27,6 +27,9 @@ jobs:
           restore-keys: donnees-v2-
       - run: pip install -q numpy pillow h5py tzdata
       - run: python -m unittest discover tests
+      - run: gh release download plans -p 'plan-*.json' -D site/g --clobber || echo "::warning::plans d'aéroport non disponibles"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: python -m prepavol --jours 30
       # Statistiques sur un an : ajoute les jours nouveaux, refait le bilan de leurs mois. Un échec ne bloque pas la page.
       - continue-on-error: true

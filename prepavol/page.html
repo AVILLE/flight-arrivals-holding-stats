@@ -125,7 +125,7 @@ footer{color:var(--soft);font-size:13px;padding:24px 0 36px}footer p{max-width:9
 <table id="lt"><thead><tr id="hh"></tr></thead><tbody id="l"></tbody></table><button class="more" id="ml">Afficher plus</button>
 <p class="note" id="nt"></p></section>
 <footer><p>Aide à la préparation sans valeur réglementaire : ne remplace ni le dossier de vol, ni les NOTAM, ni l'ATIS. Des vols échappent aux récepteurs : une absence d'attente ne prouve rien. Fond de carte schématique, impropre à la navigation.</p>
-<p>Trajectoires <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>), complétées dans le direct par <a href="https://adsb.fi">adsb.fi</a>. Fond <a href="https://www.naturalearthdata.com">Natural Earth</a>. Météo <a href="https://aviationweather.gov">Aviation Weather Center</a>. Radar en archive : <a href="https://eumetnet.github.io/openradardata-documentation/">EUMETNET OPERA</a> (CC BY 4.0) en Europe, <a href="https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/">NEXRAD par l'Iowa State University</a> aux États-Unis, une image toutes les 20 min, réflectivité maximale. Entre deux images, le mouvement est estimé, pas observé. Ailleurs, pluie estimée par satellite <a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a>, maille de 10 km, 30 min. En direct : <a href="https://www.rainviewer.com">Weather data by RainViewer</a>. Ce n'est pas un radar de bord : ne pas s'en servir pour l'évitement. Éclairs, Amériques seulement : <a href="https://www.goes-r.gov/spacesegment/glm.html">GOES-19 GLM</a> (NOAA). Pistes <a href="https://ourairports.com">OurAirports</a>. Compagnies et lignes <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>.</p><p id="b"></p></footer></main>
+<p>Trajectoires <a href="https://www.adsb.lol">adsb.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>), complétées dans le direct par <a href="https://adsb.fi">adsb.fi</a>. Fond <a href="https://www.naturalearthdata.com">Natural Earth</a>. Météo <a href="https://aviationweather.gov">Aviation Weather Center</a>. Radar en archive : <a href="https://eumetnet.github.io/openradardata-documentation/">EUMETNET OPERA</a> (CC BY 4.0) en Europe, <a href="https://mesonet.agron.iastate.edu/docs/nexrad_mosaic/">NEXRAD par l'Iowa State University</a> aux États-Unis, une image toutes les 20 min, réflectivité maximale. Entre deux images, le mouvement est estimé, pas observé. Ailleurs, pluie estimée par satellite <a href="https://gpm.nasa.gov/data/imerg">NASA IMERG</a>, maille de 10 km, 30 min. En direct : <a href="https://www.rainviewer.com">Weather data by RainViewer</a>. Ce n'est pas un radar de bord : ne pas s'en servir pour l'évitement. Éclairs, Amériques seulement : <a href="https://www.goes-r.gov/spacesegment/glm.html">GOES-19 GLM</a> (NOAA). Pistes <a href="https://ourairports.com">OurAirports</a>. Plans d'aéroport © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a> (ODbL), à ne pas utiliser pour rouler. Compagnies et lignes <a href="https://github.com/vradarserver/standing-data">Virtual Radar Server</a>.</p><p id="b"></p></footer></main>
 <script>
 {
 const FILES=/*FICHIERS*/null;
@@ -180,12 +180,24 @@ function base(fast){if(!X||!M||!W)return;const d=devicePixelRatio||1;b.setTransf
  const poly=(l,c,s)=>{b.beginPath();l.forEach(p=>p.forEach(r=>{line(b,r);b.closePath()}));b.fillStyle=c;b.fill('evenodd');if(s){b.strokeStyle=s;b.lineWidth=1;b.stroke()}};
  poly(M.land,C.land,C.edge);poly(M.town,C.town);poly(M.lake,C.water);b.strokeStyle=C.water;b.lineWidth=1.5;b.beginPath();M.river.forEach(l=>line(b,l));b.stroke();
  b.setLineDash([6,4]);b.strokeStyle=C.edge;b.beginPath();M.border.forEach(l=>line(b,l));b.stroke();b.setLineDash([]);
- const n=F.length,st=fast?Math.ceil(n/250):1;b.globalAlpha=Math.max(.025,Math.min(.18,1.3/Math.sqrt(n/st||1)));b.lineWidth=1.5;
+ ground();const n=F.length,st=fast?Math.ceil(n/250):1;b.globalAlpha=Math.max(.025,Math.min(.18,1.3/Math.sqrt(n/st||1)));b.lineWidth=1.5;
  for(let i=0;i<n;i+=st){const f=F[i];b.strokeStyle=ink(f);b.beginPath();f.q.forEach((p,j)=>{const s=S(p[1],p[2]);j?b.lineTo(...s):b.moveTo(...s)});b.stroke()}
  b.globalAlpha=1;b.setLineDash([2,5]);b.strokeStyle=C.edge;b.lineWidth=1.5;b.font='13px B612,Verdana,sans-serif';b.textAlign='center';b.textBaseline='alphabetic';const o=S(0,0);
  for(const r of[10,20,40,80,160]){const R=r*view.z;b.beginPath();b.arc(...o,R,0,7);b.stroke();if(R>45){b.fillStyle=C.soft;b.fillText(r+' NM',o[0],o[1]+R-5)}}b.setLineDash([]);
  b.fillStyle=C.soft;const used=[];for(const[n,lo,la]of M.place){const s=S(...NMx(la,lo)),w=b.measureText(n).width/2+5;if(s[0]<w||s[0]>W-w||s[1]<16||s[1]>H-8||Math.hypot(s[0]-o[0],s[1]-o[1])<46||used.some(u=>Math.abs(u[0]-s[0])<u[2]+w&&Math.abs(u[1]-s[1])<18))continue;used.push([...s,w]);b.fillText(n,...s)}
- b.strokeStyle=C.ink;b.lineWidth=Math.max(2.5,view.z*.05);X.ap.rw.forEach(r=>{b.beginPath();b.moveTo(...S(...NMx(r[1],r[2])));b.lineTo(...S(...NMx(r[4],r[5])));b.stroke()})}
+ b.strokeStyle=C.ink;b.lineWidth=Math.max(2.5,view.z*.033);X.ap.rw.forEach(r=>{b.beginPath();b.moveTo(...S(...NMx(r[1],r[2])));b.lineTo(...S(...NMx(r[4],r[5])));b.stroke()})}
+// Plan OpenStreetMap, dès que le terrain est assez grand à l'écran : tarmacs, voies nommées, terminaux, puis postes
+function ground(){const P=X.plan,z=view.z;if(!P||z<22)return;const m=z/1852,o=S(0,0),k=60*Math.cos(X.ap.lat*Math.PI/180),xy=p=>[o[0]+(p[1]-X.ap.lon)*k*z,o[1]-(p[0]-X.ap.lat)*60*z],seen=l=>l.some(p=>{const s=xy(p);return s[0]>-60&&s[0]<W+60&&s[1]>-60&&s[1]<H+60}),trace=l=>l.forEach((p,i)=>i?b.lineTo(...xy(p)):b.moveTo(...xy(p)));
+ b.save();b.lineJoin=b.lineCap='round';b.globalAlpha=.6;b.fillStyle=C.bg;for(const l of P.a)if(seen(l)){b.beginPath();trace(l);b.fill()}
+ b.globalAlpha=.5;b.strokeStyle=C.edge;b.lineWidth=Math.max(1,20*m);b.beginPath();for(const[,l]of P.t)if(seen(l))trace(l);b.stroke();
+ b.globalAlpha=.75;b.fillStyle=C.edge;for(const[,l]of P.b)if(seen(l)){b.beginPath();trace(l);b.fill()}b.globalAlpha=1;
+ if(z>420){b.strokeStyle=C.soft;b.lineWidth=1;b.globalAlpha=.6;b.beginPath();for(const[,l]of P.p)if(l.length>1&&seen(l))trace(l);b.stroke();b.globalAlpha=1}
+ // Étiquettes : une voie tous les 170 pixels au plus serré, sans chevauchement
+ const used=[],put=(t,s,font,c,gap)=>{b.font=font;const w=b.measureText(t).width/2+3;if(s[0]<w||s[0]>W-w||s[1]<10||s[1]>H-10||used.some(u=>Math.abs(u[0]-s[0])<u[2]+w&&Math.abs(u[1]-s[1])<15||u[3]===t&&Math.hypot(u[0]-s[0],u[1]-s[1])<gap))return;used.push([...s,w,t]);b.lineWidth=3;b.strokeStyle=C.bg;b.strokeText(t,...s);b.fillStyle=c;b.fillText(t,...s)};b.textAlign='center';b.textBaseline='middle';
+ if(z>170)for(const[n,l]of P.b)if(n)put(n,xy([0,1].map(i=>l.reduce((a,p)=>a+p[i],0)/l.length)),'13px B612,Verdana,sans-serif',C.ink,1e9);
+ if(z>110)for(const[n,l]of[...P.t].sort((a,c)=>c[1].length-a[1].length))if(n)put(n,xy(l[l.length>>1]),'700 13px B612,Verdana,sans-serif',C.ink,170);
+ if(z>520)for(const[n,l]of P.p)if(n)put(n,xy(l.at(-1)),'12px B612,Verdana,sans-serif',C.soft,0);b.restore()}
+const plan=I=>{if(L.plans?.includes(I))get(`g/plan-${I}.json`).then(p=>{if(X&&cur===I){X.plan=p;redraw()}}).catch(()=>{})};
 const life=f=>f.q.at(-1)[0]+(f.t1||f.div?25:180);
 function active(){let i=0,j=F.length;while(i<j){const m=i+j>>1;F[m].q[0][0]<=t-span?i=m+1:j=m}const o=[];for(;i<F.length&&F[i].q[0][0]<=t;i++)if(life(F[i])>=t)o.push(F[i]);return o}
 const following=()=>{let i=0,j=F.length;while(i<j){const m=i+j>>1;F[m].q[0][0]<=t?i=m+1:j=m}return i<F.length?F[i].q[0][0]:T1};
@@ -239,7 +251,7 @@ function size(){const r=$('map').getBoundingClientRect(),d=devicePixelRatio||1;W
  panels=['ti','at','dv','clock','zi','zo','zr','zp','rl'].filter(i=>!$(i).hidden).map(i=>{const e=$(i).getBoundingClientRect();return[e.left-r.left-4,e.top-r.top-4,e.right-r.left+4,e.bottom-r.top+4]});if(!moved)fit();redraw()}
 function tick(n){const dt=Math.min(100,n-last)/1e3;last=n;if(play&&X&&F.length){if(t>=T1){wait+=dt;if(wait>1.5){wait=0;t=T0}}else{t=Math.min(T1,t+dt*+$('sp').value);if(!active().length){const n=following();if(n-t>120)t=Math.min(T1,n-20)}}frame()}requestAnimationFrame(tick)}
 const set=p=>{play=p;$('play').textContent=p?'Pause':'Lecture';ask()},seek=v=>{t=Math.max(T0,Math.min(T1,v));wait=0;ask()};
-const zoom=(k,x=W/2,y=H/2)=>{const z=Math.max(1.2,Math.min(160,view.z*k));k=z/view.z;view.x+=(x-W/2)/view.z*(1-1/k);view.y+=(y-H/2)/view.z*(1-1/k);view.z=z;moved=true;redraw(1)};
+const zoom=(k,x=W/2,y=H/2)=>{const z=Math.max(1.2,Math.min(X?.plan?2400:160,view.z*k));k=z/view.z;view.x+=(x-W/2)/view.z*(1-1/k);view.y+=(y-H/2)/view.z*(1-1/k);view.z=z;moved=true;redraw(1)};
 // Part des vols en attente : une teinte par palier de 5 %, rouge à 50 %
 const pct=p=>Math.min(50,Math.floor(p/5)*5)*.9;
 // --- Encart attente : cumul glissant de 30 min, en minutes d'attente tous avions confondus
@@ -377,7 +389,7 @@ async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||
  prog();if(mode==='s'){try{const y=await get(`st/${I}.json`);if(me!==job)return;Y=y;$('wy').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===way));year()}catch(e){if(me!==job)return;$('yr').innerHTML=`<p>Pas encore de statistiques pour ${esc(I)}.</p>`}finally{if(me===job)idle()}return}
  try{let x;if(mode==='h')x=await archive(I,card,P0,mo);else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`,mo);
   if(!x.wk)for(const k of['rain','bolt'])x[k]=await unzip(x[k]);
-  x.map??=await get(`m/${I}.json`);x.ref??=(await get('refs.json').catch(()=>({})))[I];if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
+  x.map??=await get(`m/${I}.json`);x.ref??=(await get('refs.json').catch(()=>({})))[I];if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;plan(cur);select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
   if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();const y=nope;nope='';msg(`${typeof e==='string'?e:!code&&RELAIS?`Pas encore de relevé direct pour ${I}.`:y||`Pas de relevé direct pour ${I}.`} Dernier jour d'archive affiché.`);await open(0,1);if(RELAIS&&!code&&mode==='h'&&cur===I)lock(y||'Direct protégé par un code.');return}
@@ -403,7 +415,7 @@ async function direct(I,me,card){const mine=()=>me===job,old=force;force=false;a
  const map=await get(`m/${I}.json`),rw=[];for(let i=0;i+1<ap.runways.length;i+=2){const a=ap.runways[i],b=ap.runways[i+1];rw.push([a.ident,a.lat,a.lon,b.ident,b.lat,b.lon])}
  const ref=(await get('refs.json').catch(()=>({})))[I];const dress=d=>({ref,lost:[],div:[],metar:[],taf:[],...d,ap:{icao:I,iata:card?.[0]||'',name:card?.[1]||I,city:card?.[2]||'',lat:ap.lat,lon:ap.lon,rw},map,tz:world1.tz[I]||'',fresh:true});
  let[last,file]=await Promise.all([relay('/dernier/'+I).catch(()=>null),L.direct.includes(I)?get(`d/${I}.json`).catch(()=>null):null]);if(!mine())return true;if(!Array.isArray(last?.f))last=null;if(file&&(!last||file.t1>last.t1))last=file;
- const put=(d,keep)=>{X=dress(d);M=map;cur=I;select('',keep);idle()};
+ const put=(d,keep)=>{const p=X?.fresh&&cur===I&&X.plan;X=dress(d);M=map;cur=I;p?X.plan=p:plan(I);select('',keep);idle()};
  if(last){put(last);if(Date.now()/1e3-last.t1<7200&&!last.rain)radar(ap).then(r=>{if(mine()&&X.t1===last.t1){X.rain=r;select('',true)}}).catch(()=>{})}
  const age=last?Date.now()/1e3-last.t1:1e9,say=x=>prog(x.replace(/([^.…])$/,'$1.')+(last?` Relevé affiché : ${ago(last.t1)}.`:''));
  if(age<300&&!old&&((last.w||'a')===way||!code&&last.o)){prog(`Direct, relevé ${ago(last.t1)}.`,1);return true}

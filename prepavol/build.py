@@ -5,6 +5,7 @@ site/liste.json        terrains (avec leur lot), compagnies, jours couverts
 site/p/<lot>.json      {terrain: fiche, météo, déroutements} sur toute la période ; terrains groupés en lots
 site/a/<semaine>/<lot>.json  {terrain: {f: arrivées, rain, bolt}} de la semaine (lundi 00 h UTC, en jours depuis 1970)
 site/q/<semaine>/<lot>.json  {terrain: départs}
+site/g/plan-<OACI>.json  plan OpenStreetMap (voir plans.py)
 site/refs.json         temps d'approche et de roulage « fluides » par terrain et piste
 site/m/<OACI>.json     fond de carte
 site/terrains.json     aéroports du monde et pistes, pour le direct
@@ -82,6 +83,11 @@ def timezones(ref: Path):
     if not f.exists():
         f.write_bytes(urllib.request.urlopen(ZONES, timeout=30).read())
     return {r[5]: r[11] for r in csv.reader(io.StringIO(f.read_text("utf-8"))) if len(r) > 11 and "/" in r[11]}
+
+
+def plans(site: Path):
+    """Terrains dont le plan OpenStreetMap a été déposé dans site/g."""
+    return sorted(f.stem[5:] for f in (site / "g").glob("plan-*.json"))
 
 
 def static(site: Path, data: Path, idx, icaos=None):
@@ -223,7 +229,7 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
         cards[i] += [lot, len(gone[i])]
     dump(site / "refs.json", refs)
     dump(site / "liste.json", {"built": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-                               "days": [d.isoformat() for d in sorted(days)], "weeks": [w // 86400 for w in weeks], "company": prefixes[0],
+                               "days": [d.isoformat() for d in sorted(days)], "weeks": [w // 86400 for w in weeks], "plans": plans(site), "company": prefixes[0],
                                "airlines": {c: names.get(c, "") for c, _ in seen.most_common()}, "airports": cards,
                                "direct": sorted(f.stem for f in (site / "d").glob("*.json"))})
     static(site, data, idx)

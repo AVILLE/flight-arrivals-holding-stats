@@ -34,6 +34,8 @@ Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste rela
 
 - **Statistiques** : à lancer une fois (Actions > Statistiques > Run workflow) pour remplir l'année passée. Lit une archive par jour, n'en garde qu'un résumé d'environ 0,5 Mo dans la release « stats », et reprend là où il s'est arrêté si on le relance. La mise à jour quotidienne ajoute ensuite chaque nouveau jour.
 
+- **Plans** : Actions > Plans > Run workflow, avec des codes OACI. Télécharge les plans d'aéroport d'OpenStreetMap (© contributeurs OpenStreetMap, ODbL) dans la release « plans » ; la mise à jour suivante les ajoute à la carte.
+
 ## Quota du direct
 
 Jusqu'à 52 requêtes adsb.lol par relevé. Une [clé gratuite](https://www.adsb.lol/request), à mettre dans la variable (ou le secret GitHub) `ADSBLOL_KEY`, autorise 20 requêtes par 30 s, 120 par minute, 300 par heure et 1 000 par jour, soit 5 relevés par heure et 18 par jour. Des refus répétés peuvent la faire révoquer : les requêtes sont espacées pour rester sous ces limites, d'où 1 à 2 min par relevé. Le serveur ne relève un même terrain qu'une fois toutes les 2 minutes.
