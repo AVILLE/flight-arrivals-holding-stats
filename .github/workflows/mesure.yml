@@ -1,0 +1,31 @@
+name: Mesure OpenSky (temporaire)
+on: workflow_dispatch
+permissions: {}
+jobs:
+  mesure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          python3 - <<'P'
+          import json, time, urllib.request as u
+          from collections import Counter
+          def get(p):
+              try:
+                  with u.urlopen("https://opensky-network.org/api" + p, timeout=25) as r:
+                      return json.load(r)
+              except Exception as e:
+                  return str(e)[:80]
+          for n, la, lo in (("SKBO", 4.70, -74.15), ("MMMX", 19.44, -99.07), ("VIDP", 28.57, 77.1), ("HECA", 30.12, 31.4), ("GMMN", 33.37, -7.59),
+                            ("GOBD", 14.67, -17.07), ("DIAP", 5.26, -3.93), ("DNMM", 6.58, 3.32), ("ZSPD", 31.14, 121.8), ("SBSV", -12.91, -38.33)):
+              s = get(f"/states/all?lamin={la-1}&lomin={lo-1}&lamax={la+1}&lomax={lo+1}")
+              print(n, "positions", len(s.get("states") or []) if isinstance(s, dict) else s, flush=True)
+              if isinstance(s, str) and "HTTP" not in s:
+                  break
+          d = 1798416000  # 28/12 00:00 UTC
+          for n in ("SKBO", "MMMX", "MMSM", "VIDP", "HECA", "GMMN", "GOBD", "DIAP", "DNMM", "ZSPD", "SBSV", "VHHH"):
+              s = get(f"/flights/arrival?airport={n}&begin={d}&end={d+86399}")
+              print(n, "arrivées du 28/12", len(s) if isinstance(s, list) else s, flush=True)
+              if isinstance(s, str) and "HTTP" not in s:
+                  break
+          P
