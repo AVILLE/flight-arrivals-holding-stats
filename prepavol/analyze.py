@@ -8,6 +8,7 @@ import re
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from statistics import median
 
 from .airports import AirportIndex, angle, bearing, dist
 
@@ -243,7 +244,7 @@ def takeoff_runway(pts, i0, i1, ap):
 
 
 def taxi_out(pts, i0, ap, since=0):
-    """Roulage avant l'envol pts[i0] : {"off": départ du parking, "stops": [[début, fin] des arrêts], "rto": décollage
+    """Roulage avant l'envol pts[i0] : {"off": départ du parking, "at": position du poste, "stops": [[début, fin] des arrêts], "rto": décollage
     interrompu}, ou None si le départ du parking n'a pas été vu. `since` : début de la trace, si elle est coupée.
 
     Le parking est le lieu du plus long arrêt depuis l'atterrissage précédent ou l'allumage du transpondeur.
@@ -300,7 +301,10 @@ def taxi_out(pts, i0, ap, since=0):
     if fast and pts[i0][T] - fast[0] > 180:
         rto = 1
     total = pts[i0][T] - off
-    return {"off": round(off), "stops": [h for h in halts if h[1] - h[0] >= 30], "rto": rto} if 120 < total < 6 * 3600 else None
+    # Position au poste : médiane de l'arrêt qui précède le départ.
+    seat = next((g[i:j + 1] for _, i, j in stops if i <= k <= j), [stand])
+    at = [round(median(p[c] for p in seat), 5) for c in (LAT, LON)]
+    return {"off": round(off), "at": at, "stops": [h for h in halts if h[1] - h[0] >= 30], "rto": rto} if 120 < total < 6 * 3600 else None
 
 
 def find_departure(pts, i0, i1, ap, since=0):

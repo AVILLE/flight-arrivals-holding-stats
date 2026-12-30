@@ -2,7 +2,7 @@
 
 python -m prepavol.plans KJFK EGLL --sortie plans   # écrit plans/plan-<OACI>.json
 
-{"date", "t": [[lettre, points]], "a": [tarmacs], "b": [[nom, contour]], "p": [[numéro, lat, lon]], "g": [[porte, lat, lon]],
+{"date", "t": [[lettre, points]], "a": [tarmacs], "b": [[nom, contour]], "p": [[numéro, ligne d'accès du poste, ou un seul point]], "g": [[porte, lat, lon]],
  "h": [[repère, lat, lon]]} ; un point est [lat, lon].
 """
 import argparse
@@ -75,8 +75,6 @@ def center(e):
     ring = max(rings(e), key=len, default=[])
     if not ring:
         return None
-    if e["tags"].get("aeroway") == "parking_position" and ring[0] != ring[-1]:
-        return ring[-1]  # ligne tracée du taxiway vers l'arrêt de la roue avant
     return [round(sum(p[i] for p in ring) / len(ring), 5) for i in (0, 1)]
 
 
@@ -89,9 +87,15 @@ def plan(d):
             out["t"] += [[ref, r] for r in rings(e) if len(r) > 1]
         elif kind == "apron":
             out["a"] += [r for r in rings(e) if len(r) > 3]
-        elif kind in ("gate", "parking_position", "holding_position"):
+        elif kind == "parking_position":
+            line = [] if e["type"] == "node" else max(rings(e), key=len, default=[])
+            if len(line) > 1 and line[0] != line[-1]:
+                out["p"].append([ref, line])
+            elif c := center(e):  # point, ou contour du poste
+                out["p"].append([ref, [c]])
+        elif kind in ("gate", "holding_position"):
             if c := center(e):
-                out[{"gate": "g", "parking_position": "p", "holding_position": "h"}[kind]].append([ref, *c])
+                out["g" if kind == "gate" else "h"].append([ref, *c])
         elif e["type"] != "node":
             out["b"] += [[tags.get("name") or ref, r] for r in rings(e) if len(r) > 3]
     return out

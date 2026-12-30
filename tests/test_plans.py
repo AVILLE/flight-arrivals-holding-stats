@@ -16,5 +16,5 @@ class Plans(unittest.TestCase):
             {"type": "node", "tags": {"aeroway": "gate", "ref": "B4"}, "lat": 1, "lon": 2},
             {"type": "relation", "tags": {"aeroway": "apron"}, "members": half}]})
         self.assertEqual(x["t"], [["A", [[0, 0], [0, 1]]]])
-        self.assertEqual((x["p"], x["g"]), ([["12", 0, 2]], [["B4", 1, 2]]))
+        self.assertEqual((x["p"], x["g"]), ([["12", [[0, 0], [0, 1], [0, 2]]]], [["B4", 1, 2]]))
         self.assertEqual(x["a"], [[[0, 0], [0, 1], [1, 1], [1, 0], [0, 0]]])
