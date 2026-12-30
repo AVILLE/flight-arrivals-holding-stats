@@ -2,8 +2,9 @@
 
 site/index.html        la page (historique et direct)
 site/liste.json        terrains (avec leur lot), compagnies, jours couverts
-site/p/<lot>.json      {terrain: historique des arrivées} ; un grand terrain seul, les petits groupés
-site/q/<lot>.json      {terrain: départs}
+site/p/<lot>.json      {terrain: fiche, météo, déroutements} sur toute la période ; terrains groupés en lots
+site/a/<semaine>/<lot>.json  {terrain: {f: arrivées, rain, bolt}} de la semaine (lundi 00 h UTC, en jours depuis 1970)
+site/q/<semaine>/<lot>.json  {terrain: départs}
 site/refs.json         temps d'approche et de roulage « fluides » par terrain et piste
 site/m/<OACI>.json     fond de carte
 site/terrains.json     aéroports du monde et pistes, pour le direct
@@ -29,7 +30,7 @@ from .tracks import Extractor, references, stitch
 
 HERE = Path(__file__).parent
 ZONES = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airports.dat"
-LOT = 5_000_000  # taille visée d'un lot, en octets
+LOT = 2_500_000  # taille visée d'un fichier de la semaine la plus chargée, en octets
 AIRLINES = "https://raw.githubusercontent.com/vradarserver/standing-data/main/airlines/schema-01/airlines.csv"
 
 
@@ -156,19 +157,20 @@ def lost_flights(flights, prefixes, idx, ref, days):
     return out
 
 
-def in_lots(folder: Path, blobs):
-    """Écrit {terrain: JSON} en fichiers d'environ LOT octets. Renvoie {terrain: lot}."""
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
+def week(t):
+    """Début (lundi 00 h UTC) de la semaine de l'instant t : clé stable des fichiers de vols."""
+    return t - (t - 345600) % 604800
+
+
+def in_lots(size, limit=LOT):
+    """{terrain: numéro de lot}, chaque lot pesant environ `limit` octets."""
     lots = []
-    for icao in sorted(blobs, key=lambda i: -len(blobs[i])):
-        lot = next((x for x in lots if x[0] + len(blobs[icao]) <= LOT), None)
+    for icao in sorted(size, key=lambda i: -size[i]):
+        lot = next((x for x in lots if x[0] + size[icao] <= limit), None)
         if not lot:
             lots.append(lot := [0, []])
-        lot[0] += len(blobs[icao])
+        lot[0] += size[icao]
         lot[1].append(icao)
-    for n, (_, members) in enumerate(lots, 1):
-        (folder / f"{n:02d}.json").write_text("{" + ",".join(f'"{i}":{blobs[i]}' for i in members) + "}")
     return {i: f"{n:02d}" for n, (_, members) in enumerate(lots, 1) for i in members}
 
 
@@ -186,30 +188,42 @@ def build(data: Path, flights, days, prefixes, wx, site: Path, offline=False):
     falls = [sky.day(d, [idx.by_icao[i] for i in wanted]) for d in sorted(days)]
     bolts = {d: lightning.day(data / "eclairs", d, [idx.by_icao[i] for i in wanted], offline) for d in sorted(days)}
     names, seen, cards = airline_names(ref), Counter(), {}
-    blobs, leaving, refs = {}, {}, {}
+    text = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    base, refs, parts, size = {}, {}, defaultdict(dict), {}
+    at = {d: int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()) for d in days}
+    weeks = sorted({week(t) for t in at.values()})
     for icao in wanted:
         ap = idx.by_icao[icao]
         cards[icao] = [ap.iata, ap.name, ap.city.split(" (")[0], len(rows[icao])]
         seen.update(r[1][:3] for r in rows[icao])
-        one = {"ap": airport_card(ap), "f": rows[icao], "lost": lost.get(icao, []),
+        one = {"ap": airport_card(ap), "lost": lost.get(icao, []),
                "div": sorted(diversions.row(f, ap) for f in diverted.get(icao, [])), "tz": zones.get(icao, ""), "low": thin_days(rows[icao], days),
                "metar": wx.metars.get(icao, []), "taf": wx.series.get(icao, [])}
-        if wet := rain.merge([f.get(icao) for f in falls]):
-            one["rain"] = zipped(wet)
-        flashes = [[int(datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()), b[icao]]
-                   for d, b in bolts.items() if icao in b]
-        if flashes:
-            one["bolt"] = zipped(flashes)
-        blobs[icao] = json.dumps(one, ensure_ascii=False, separators=(",", ":"))
-        leaving[icao] = json.dumps(gone[icao], ensure_ascii=False, separators=(",", ":"))
-        refs[icao] = references(rows[icao], gone[icao])
-    for i, lot in in_lots(site / "p", blobs).items():
-        cards[i].append(lot)
-    for i, lot in in_lots(site / "q", leaving).items():
-        cards[i] += [len(gone[i]), lot]
+        base[icao], refs[icao] = text(one), references(rows[icao], gone[icao])
+        for w in weeks:
+            part = {"f": [r for r in rows[icao] if week(r[0]) == w]}
+            if wet := rain.merge([f.get(icao) for d, f in zip(sorted(days), falls) if week(at[d]) == w]):
+                part["rain"] = zipped(wet)
+            if flashes := [[at[d], b[icao]] for d, b in bolts.items() if icao in b and week(at[d]) == w]:
+                part["bolt"] = zipped(flashes)
+            parts[w][icao] = text(part), text([r for r in gone[icao] if week(r[0]) == w])
+            size[icao] = max(size.get(icao, 0), *map(len, parts[w][icao]))
+    lots = in_lots(size)
+    for folder in "paq":
+        shutil.rmtree(site / folder, ignore_errors=True)
+    for lot in sorted(set(lots.values())):
+        mine = [i for i in lots if lots[i] == lot]
+        bundle = lambda path, get: (path.parent.mkdir(parents=True, exist_ok=True),
+                                    path.write_text("{" + ",".join(f'"{i}":{get(i)}' for i in mine) + "}"))
+        bundle(site / "p" / f"{lot}.json", base.get)
+        for w in weeks:
+            bundle(site / "a" / str(w // 86400) / f"{lot}.json", lambda i: parts[w][i][0])
+            bundle(site / "q" / str(w // 86400) / f"{lot}.json", lambda i: parts[w][i][1])
+    for i, lot in lots.items():
+        cards[i] += [lot, len(gone[i])]
     dump(site / "refs.json", refs)
     dump(site / "liste.json", {"built": datetime.now(timezone.utc).isoformat(timespec="minutes"),
-                               "days": [d.isoformat() for d in sorted(days)], "company": prefixes[0],
+                               "days": [d.isoformat() for d in sorted(days)], "weeks": [w // 86400 for w in weeks], "company": prefixes[0],
                                "airlines": {c: names.get(c, "") for c, _ in seen.most_common()}, "airports": cards,
                                "direct": sorted(f.stem for f in (site / "d").glob("*.json"))})
     static(site, data, idx)

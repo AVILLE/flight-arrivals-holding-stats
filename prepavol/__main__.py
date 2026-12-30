@@ -1,4 +1,4 @@
-"""python -m prepavol [--jours 14] [--compagnie AFR] """
+"""python -m prepavol [--jours 30] [--compagnie AFR] """
 import argparse
 import shutil
 from datetime import date, datetime, timedelta, timezone
@@ -13,7 +13,7 @@ from .weather import Weather
 
 def main():
     ap = argparse.ArgumentParser(prog="prepavol")
-    ap.add_argument("--jours", type=int, default=14, help="jours d'historique (défaut : 14)")
+    ap.add_argument("--jours", type=int, default=30, help="jours d'historique (défaut : 30)")
     ap.add_argument("--compagnie", default="AFR", help="compagnie dont on signale aussi les vols perdus de vue "
                                                        "(préfixes OACI séparés par des virgules)")
     ap.add_argument("--fin", type=date.fromisoformat, help="dernier jour (défaut : hier, UTC)")

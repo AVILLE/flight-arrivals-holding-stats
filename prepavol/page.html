@@ -308,7 +308,7 @@ function panel(){const q=[1,2,3,6,12].map(v=>[v+' h',{live:v},P0.live===v]);if(N
  $('qk').innerHTML=q.map((x,i)=>`<button type="button" data-i="${i}" aria-pressed="${x[2]}" class="${x[2]?'on':''}">${x[0]}</button>`).join('');$('qk').onclick=e=>{const b=e.target.closest('button');if(b)period({...q[b.dataset.i][1]})};
  const now=Date.now()/1e3,[a,z]=P0.live?(X&&mode==='d'?[T0,T1]:[now-P0.live*3600,now]):[P0.a,P0.z];[['f0',a,'Début'],['f1',z,'Fin']].forEach(([i,t,l])=>{$(i).innerHTML=`${full(t)}<b>${hm(t)}</b>`;$(i).setAttribute('aria-label',`${l} : ${full(t)} ${hm(t)}`);$(i).disabled=!ND()});
  const multi=!P0.live&&P0.z-P0.a>86400&&tod(P0.a)<tod(P0.z);$('dl').hidden=!multi;if(multi){$('dt').textContent=`Seulement de ${hm(P0.a)} à ${hm(P0.z)} chaque jour`;$('da').checked=!!P0.daily}}
-function period(p){P0=p;if(p.live||p.z-p.a<=86400||tod(p.a)>=tod(p.z))p.daily=false;const m=p.live?'d':'h',was=mode;mode=m;panel();if(m==='d'||was!==m||!X)open(1);else select()}
+function period(p){P0=p;if(p.live||p.z-p.a<=86400||tod(p.a)>=tod(p.z))p.daily=false;const m=p.live?'d':'h',was=mode;mode=m;panel();if(m==='d'||was!==m||!X||!has(p))open(1);else select()}
 // Sélecteur : année, mois, jour, heure. Une étape à choix unique est passée d'office.
 const MO=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'],VW=['Année','Mois','Jour','Heure'];
 let D0=null,side=0,step=0;const parts=t=>{const d=new Date((t+off)*1e3);return[d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes()]},inst=(y,m=0,d=1,h=0,n=0)=>Date.UTC(y,m,d,h,n)/1e3-off;
@@ -329,14 +329,23 @@ function ask0(i){if(!D0)D0=P0.live?lastDay():{a:clamp(P0.a,LO(),HI()-900),z:clam
 function shut(apply){if(!D0)return;const p=D0,i=side;D0=null;$('bk').hidden=$('pk').hidden=true;for(const k of['f0','f1'])$(k).setAttribute('aria-expanded',false);$('f'+i).focus({preventScroll:true});if(apply)period(p);else panel()}
 function find(v){v=v.trim().toUpperCase();if(!v)return;const c=v.split(' ')[0],A=L.airports;if(A[c])return c;return Object.keys(A).find(i=>A[i][0]===c)||Object.keys(A).find(i=>(A[i][2]+' '+A[i][1]).toUpperCase().includes(v))}
 let job=0;
+// Archives découpées par semaine : seules celles de la période demandée sont chargées
+const unzip=async x=>{if(!x?.z)return x;try{const u=Uint8Array.from(atob(x.z),c=>c.charCodeAt());return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}catch{return null}};
+const joinRain=l=>{l=l.filter(Boolean);if(!l.length)return null;const alt=joinRain(l.map(x=>x.alt));return{...l[0],f:l.flatMap(x=>x.f),ko:l.flatMap(x=>x.ko),alt}};
+async function archive(I,card,p,step){const lot=card?.[4];if(!lot)throw 0;const base=(await get(`p/${lot}.json`))[I],wk=(L.weeks||[]).filter(w=>w*86400<p.z&&(w+7)*86400>p.a),sum={},each=(f,k)=>get(f,n=>{sum[k]=n;step(Object.values(sum).reduce((a,x)=>a+x,0))});
+ const[A,O]=await Promise.all([Promise.all(wk.map(w=>each(`a/${w}/${lot}.json`,w))),dep()?Promise.all(wk.map(w=>each(`q/${w}/${lot}.json`,'q'+w))):null]),a=A.map(x=>x[I]);
+ const[rain,bolt]=await Promise.all(['rain','bolt'].map(k=>Promise.all(a.map(x=>unzip(x[k])))));
+ return{...base,wk,f:a.flatMap(x=>x.f),o:O&&O.flatMap(x=>x[I]),rain:joinRain(rain),bolt:bolt.some(Boolean)?bolt.filter(Boolean).flat():null}}
+// Vrai si les semaines en mémoire couvrent la période
+const has=p=>X?.wk&&(!dep()||X.o)&&(L.weeks||[]).every(w=>w*86400>=p.z||(w+7)*86400<=p.a||X.wk.includes(w));
 async function open(push,quiet){const me=++job,I=cur;$('go').hidden=mode!=='d'||!(server||(RELAIS&&code));
  if(push)try{location.hash=I}catch{}save('ap',I);if(!quiet)msg('');const card=L.airports[I];if(card)$('ap').value=`${I} ${card[0]} ${card[2]||card[1]}`;
  busy(card?.[2]||card?.[1]||I,mode==='h'?'Chargement des archives':server?'Relevé du trafic en cours, 1 à 2 min':'Chargement du dernier relevé');const mo=n=>me===job&&($('lt2').textContent=`Chargement, ${fr(n/1e6)} Mo`);
  if(mode==='d'&&RELAIS&&!FILES)try{if(await direct(I,me,card))return}catch(e){if(me!==job)return;console.error(e)}finally{if(me===job)idle()}
  prog();
- try{let x;if(mode==='h')x=(await get(`p/${card?.[4]}.json`,mo))[I];else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`,mo);
-  for(const k of['rain','bolt'])if(x[k]?.z)try{const u=Uint8Array.from(atob(x[k].z),c=>c.charCodeAt());x[k]=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).json()}catch{x[k]=null}
-  x.map??=await get(`m/${I}.json`);x.ref??=(await get('refs.json').catch(()=>({})))[I];if(dep()&&mode==='h'&&!x.o){if(!card?.[6])throw`Départs pas encore disponibles dans les archives de ${I} : ils arrivent avec la prochaine mise à jour quotidienne.`;x.o=(await get(`q/${card[6]}.json`,mo))[I]}if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
+ try{let x;if(mode==='h')x=await archive(I,card,P0,mo);else if(server){$('go').disabled=true;const r=await fetch(`api/direct?ap=${encodeURIComponent(I)}&h=${P0.live}`);x=await r.json();if(x.error)throw x.error}else x=await get(`d/${I}.json`,mo);
+  if(!x.wk)for(const k of['rain','bolt'])x[k]=await unzip(x[k]);
+  x.map??=await get(`m/${I}.json`);x.ref??=(await get('refs.json').catch(()=>({})))[I];if(me!==job)return;X=x;M=x.map;cur=x.ap.icao;select(quiet?$('w').textContent:'')}
  catch(e){if(me!==job)return;
   // Sans relevé direct, on montre la dernière journée d'archive plutôt qu'une page vide
   if(mode==='d'&&card?.[4]&&ND()){P0=lastDay();mode='h';panel();const y=nope;nope='';msg(`${typeof e==='string'?e:!code&&RELAIS?`Pas encore de relevé direct pour ${I}.`:y||`Pas de relevé direct pour ${I}.`} Dernier jour d'archive affiché.`);await open(0,1);if(RELAIS&&!code&&mode==='h'&&cur===I)lock(y||'Direct protégé par un code.');return}
@@ -359,7 +368,7 @@ async function radar(ap){const hit=radar[ap.icao];if(hit&&Date.now()-hit[0]<3e5)
  const todo=[...fr1].reverse();await Promise.all([0,1,2].map(async()=>{for(let f;f=todo.shift();)await one(f)}));out.f.sort((a,b)=>a[0]-b[0]);radar[ap.icao]=[Date.now(),out];return out}
 // Renvoie false s'il n'y a rien à montrer pour ce terrain par ce chemin
 async function direct(I,me,card){const mine=()=>me===job,old=force;force=false;await script('direct.js');world1??=await get('terrains.json').then(w=>({...Direct.world(w),tz:w.tz}));const ap=world1.by[I];if(!ap||!ap.runways.length)return false;
- const map=await get(`m/${I}.json`).catch(async()=>card?.[4]!=null?(await get(`p/${card[4]}.json`))[I].map:Promise.reject()),rw=[];for(let i=0;i+1<ap.runways.length;i+=2){const a=ap.runways[i],b=ap.runways[i+1];rw.push([a.ident,a.lat,a.lon,b.ident,b.lat,b.lon])}
+ const map=await get(`m/${I}.json`),rw=[];for(let i=0;i+1<ap.runways.length;i+=2){const a=ap.runways[i],b=ap.runways[i+1];rw.push([a.ident,a.lat,a.lon,b.ident,b.lat,b.lon])}
  const ref=(await get('refs.json').catch(()=>({})))[I];const dress=d=>({ref,lost:[],div:[],metar:[],taf:[],...d,ap:{icao:I,iata:card?.[0]||'',name:card?.[1]||I,city:card?.[2]||'',lat:ap.lat,lon:ap.lon,rw},map,tz:world1.tz[I]||'',fresh:true});
  let[last,file]=await Promise.all([relay('/dernier/'+I).catch(()=>null),L.direct.includes(I)?get(`d/${I}.json`).catch(()=>null):null]);if(!mine())return true;if(!Array.isArray(last?.f))last=null;if(file&&(!last||file.t1>last.t1))last=file;
  const put=(d,keep)=>{X=dress(d);M=map;cur=I;select('',keep);idle()};

@@ -1,6 +1,6 @@
 # Flight arrivals & holding statistics (Prépa vol)
 
-Carte animée des arrivées ou des départs d'un terrain, toutes compagnies ou une seule. Par défaut, les 3 dernières heures ; sinon, n'importe quelle période des 14 derniers jours sur 142 terrains, en heure UTC ou locale.
+Carte animée des arrivées ou des départs d'un terrain, toutes compagnies ou une seule. Par défaut, les 3 dernières heures ; sinon, n'importe quelle période des 30 derniers jours sur 142 terrains, en heure UTC ou locale.
 
 Sur la carte : trajectoires, circuits d'attente et leur durée, déroutements probables, pluie. En dessous : pistes, répartition heure par heure, attentes avec METAR et TAF disponible au départ, remises de gaz, liste des arrivées.
 
@@ -14,7 +14,7 @@ Aide à la préparation sans valeur réglementaire : ne remplace ni dossier de v
 Python 3.12 ou plus. `pip install numpy pillow h5py` ajoute le calque radar ; le reste n'a aucune dépendance.
 
 ```
-python -m prepavol                        # construit l'historique (14 jours) dans site/
+python -m prepavol                        # construit l'historique (30 jours) dans site/
 python -m prepavol.serve                  # ouvre la page sur http://localhost:8000, direct actualisable
 python -m prepavol.serve --hote 0.0.0.0   # idem, joignable depuis un téléphone du même réseau
 python -m prepavol.live EGLL --heures 3   # relevé direct en texte + carte autonome site/direct.html
@@ -23,7 +23,7 @@ python -m unittest discover tests
 
 Le bouton Actualiser du direct exige le serveur : adsb.lol n'accepte pas les appels venant d'une page web. Sans serveur, la page affiche le dernier relevé enregistré.
 
-Première construction : 15 archives de 3,5 Go lues en flux, environ 4 min chacune sur 4 cœurs. Ensuite, une seule par jour. Le cache `data/` pèse environ 40 Mo par jour, le site environ 250 Mo.
+Première construction : 31 archives de 3,5 Go lues en flux, environ 4 min chacune sur 4 cœurs. Ensuite, une seule par jour. Le cache `data/` pèse environ 40 Mo par jour, le site environ 500 Mo (GitHub Pages en accepte 1 Go).
 
 Les terrains suivis sont dans `prepavol/terrains.txt`. En modifier la liste relance le traitement des archives.
 
