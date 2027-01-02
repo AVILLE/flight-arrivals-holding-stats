@@ -116,6 +116,11 @@ def airline_names(ref: Path):
     return {r["ICAO"]: r["Name"] for r in csv.DictReader(io.StringIO(f.read_text("utf-8-sig"))) if r["ICAO"]}
 
 
+def cut(t):
+    """Vrai dans les 15 dernières secondes de la journée UTC, où les traces sont coupées."""
+    return t % 86400 >= 86385
+
+
 def all_arrivals(data: Path, idx, days):
     """({terrain: arrivées triées}, {terrain: départs triés}, tous les vols), vols à cheval sur minuit recollés."""
     ex, out, gone, trips, open_ = Extractor(idx, tracked()), defaultdict(list), defaultdict(list), [], {}
@@ -139,6 +144,8 @@ def all_arrivals(data: Path, idx, days):
             if h in day["tails"] and day["tails"][h][1] == t:
                 open_[h] = row
         for h, icao, t1, row in day["arrivals"]:
+            if cut(t1) and h in day["tails"]:
+                continue  # encore en vol quand le fichier du jour s'arrête : départ ou approche, pas un atterrissage
             head, tail = heads.get(h), tails.get(h)
             if head and tail and head[0] == t1:  # déjà en vol à minuit
                 new = stitch(ex, h, tail, head) if head[1] else []

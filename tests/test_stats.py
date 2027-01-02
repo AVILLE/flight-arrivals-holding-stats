@@ -32,6 +32,11 @@ class Statistiques(unittest.TestCase):
         self.assertEqual((a["h"][20], a["hm"][20], a["e5"][20], a["e5"][19]), (1, 10, 1, 0))
         self.assertEqual((d["t"][19], d["w"][19], d["e5"][19], d["r"]["31L"][24]), (31, 1, 1, 31))
 
+    def test_coupure_de_minuit(self):
+        late = arrival(86399, 15)
+        self.assertEqual(len(condense({"arrivals": [late], "departures": [], "tails": {"abc": []}}).get("KJFK", {}).get("a", [])), 0)
+        self.assertEqual(len(condense({"arrivals": [late], "departures": [], "tails": {}})["KJFK"]["a"]), 1)
+
     def test_site(self):
         with tempfile.TemporaryDirectory() as t:
             t = Path(t)

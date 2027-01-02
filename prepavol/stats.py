@@ -19,7 +19,7 @@ from statistics import median
 from zoneinfo import ZoneInfo
 
 from . import airports
-from .build import dump, timezones, tracked
+from .build import cut, dump, timezones, tracked
 from .ingest import ingest_day, read_day
 from .tracks import decode, direct_time, low, sector
 
@@ -32,7 +32,9 @@ def condense(day):
     Arrivée : [t, compagnie, piste, min depuis 40 NM hors attente ou 0, secteur ou -1, min d'attente, remises de gaz].
     Départ : [t, compagnie, piste, min de roulage ou 0, min à l'arrêt]."""
     out = defaultdict(lambda: {"a": [], "d": []})
-    for _, icao, t, r in day["arrivals"]:
+    for h, icao, t, r in day["arrivals"]:
+        if cut(t) and h in day.get("tails", {}):
+            continue
         s = sector(decode(r[10], r[0])) if r[7] else None
         out[icao]["a"].append([t, r[1][:3], r[4], round(direct_time(r), 1) if r[7] else 0, -1 if s is None else s,
                                round(sum(h[1] for h in r[8]) / 60, 1), len(r[9])])
@@ -57,7 +59,7 @@ def month(days, zones):
     out = {}
     for icao in sorted({i for s in days.values() for i in s}):
         tz = ZoneInfo(zones.get(icao, "UTC"))
-        arr = [r for s in days.values() for r in s.get(icao, {}).get("a", [])]
+        arr = [r for s in days.values() for r in s.get(icao, {}).get("a", []) if not cut(r[0])]
         dep = [r for s in days.values() for r in s.get(icao, {}).get("d", [])]
         into, gone = defaultdict(list), defaultdict(list)
         for r in arr:
