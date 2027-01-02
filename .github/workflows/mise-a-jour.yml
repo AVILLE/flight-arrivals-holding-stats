@@ -43,7 +43,7 @@ jobs:
             n=$(basename "$f")
             grep -qx "$n" noms.txt || { gh release upload stats "$f"; echo "${n:7:7}" >> mois.txt; }
           done
-          for m in $(sort -u mois.txt 2>/dev/null); do gh release download stats -p "resume-$m-*.json.gz" -D res; done
+          for m in $(sort -u mois.txt 2>/dev/null); do for e in 1 2 3; do gh release download stats -p "resume-$m-*.json.gz" -D res --skip-existing && continue 2; sleep 20; done; exit 1; done
           python -m prepavol.stats mois res
           ls res/mois-*.json >/dev/null 2>&1 && gh release upload stats res/mois-*.json --clobber
           gh release download stats -p 'mois-*.json' -D bilans
